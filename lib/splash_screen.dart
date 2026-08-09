@@ -2,18 +2,17 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
-import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:notester/bloc/app_update_bloc/app_update_bloc.dart';
+import 'package:notester/presentation/cubits/app_update/app_update_cubit.dart';
 import 'package:notester/core/service_locator.dart';
 import 'package:notester/services/notester_remote_config_service.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/utils.dart';
-import 'package:notester/view/route/routes.dart';
+import 'package:go_router/go_router.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({Key? key}) : super(key: key);
+  const SplashScreen({super.key});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -24,7 +23,7 @@ class _SplashScreenState extends State<SplashScreen> {
   bool isNewerVersion = true;
 
   showAppUpdateStatus(BuildContext context) async {
-    final appUpdateBloc = BlocProvider.of<AppUpdateBloc>(context);
+    final appUpdateBloc = BlocProvider.of<AppUpdateCubit>(context);
     final appVersion = getIt.get<NotesterPackageInfo>().version;
     final appMinVersion = NotesterRemoteConfigService().getAppMinimumVersion();
     log('APP VERSION: $appVersion --> $appMinVersion');
@@ -58,9 +57,9 @@ class _SplashScreenState extends State<SplashScreen> {
       if (mounted) {
         if (isNewerVersion) {
           // Show update screen
-          Utilities.removeNamedStackActivity(context, Routes.login);
+          context.go(AppRoutes.login);
         } else {
-          Utilities.removeNamedStackActivity(context, Routes.appUpdateScreen);
+          context.go(AppRoutes.appUpdateScreen);
         }
       }
     });
@@ -69,7 +68,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.cDarkBlueAccent,
+      backgroundColor: Theme.of(context).primaryColor,
       body: LayoutBuilder(builder: (context, constraints) {
         return SizedBox(
           height: constraints.maxHeight,

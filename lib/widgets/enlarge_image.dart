@@ -1,14 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:custom_widgets/custom_widgets.dart';
 import 'package:notester/model/model.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/widgets/simple_circular_loader.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class EnlargeImage extends StatelessWidget {
   final ImageArgs imageArgs;
 
-  const EnlargeImage({Key? key, required this.imageArgs}) : super(key: key);
+  const EnlargeImage({super.key, required this.imageArgs});
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +31,7 @@ class EnlargeImage extends StatelessWidget {
 
     return SafeArea(
       child: Scaffold(
-        backgroundColor: AppColors.cBlack,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: Stack(
           children: [
             Hero(
@@ -55,9 +54,10 @@ class EnlargeImage extends StatelessWidget {
                       placeholder: (context, url) =>
                           const Center(child: SimpleCircularLoader()),
                       fit: BoxFit.contain,
-                      errorWidget: (context, url, error) => const Center(
+                      errorWidget: (context, url, error) => Center(
                         child: Icon(Icons.broken_image,
-                            color: AppColors.cBlueAccent, size: 100),
+                            color: Theme.of(context).colorScheme.primary,
+                            size: 100),
                       ),
                     ),
                   ),
@@ -73,14 +73,17 @@ class EnlargeImage extends StatelessWidget {
                   height: 42,
                   width: 42,
                   decoration: BoxDecoration(
-                      color: AppColors.cGrey.withOpacity(0.8),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surface
+                          .withValues(alpha: 0.8),
                       borderRadius: BorderRadius.circular(25)),
                   child: Center(
                     child: BackButton(
                       onPressed: () {
-                        Utilities.closeActivity(context);
+                        context.pop();
                       },
-                      color: AppColors.cBlack,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),

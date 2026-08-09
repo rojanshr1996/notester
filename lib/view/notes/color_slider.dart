@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:notester/utils/app_colors.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class ColorSlider extends StatefulWidget {
   final void Function(Color)? callBackColorTapped;
   final Color noteColor;
 
-  const ColorSlider(
-      {super.key, this.callBackColorTapped, required this.noteColor});
+  const ColorSlider({super.key, this.callBackColorTapped, required this.noteColor});
   @override
   ColorSliderState createState() => ColorSliderState();
 }
@@ -244,7 +243,7 @@ class ColorSliderState extends State<ColorSlider> {
     final columnsNeeded = (totalColors / 2).ceil();
 
     return SizedBox(
-      height: 92, // Height for 2 rows (38 + 38 + padding)
+      height: 100.h,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: columnsNeeded,
@@ -258,7 +257,7 @@ class ColorSliderState extends State<ColorSlider> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildColorCircle(topIndex),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 if (bottomIndex < colors.length) _buildColorCircle(bottomIndex),
               ],
             ),
@@ -276,8 +275,8 @@ class ColorSliderState extends State<ColorSlider> {
         }
       },
       child: Container(
-        width: 38.0,
-        height: 38.0,
+        width: 35.0,
+        height: 35.0,
         decoration: const BoxDecoration(shape: BoxShape.circle),
         child: Stack(
           clipBehavior: Clip.none,
@@ -300,11 +299,11 @@ class ColorSliderState extends State<ColorSlider> {
     if (indexOfCurrentColor == index) {
       return Container(
         decoration: BoxDecoration(
-            color: AppColors.cWhite,
-            border: Border.all(color: AppColors.cGrey),
+            color: Theme.of(context).colorScheme.surface,
+            border: Border.all(color: Theme.of(context).hintColor),
             shape: BoxShape.circle),
         padding: const EdgeInsets.all(2),
-        child: const Icon(Icons.check, color: AppColors.cDarkBlue, size: 12),
+        child: Icon(Icons.check, color: Theme.of(context).colorScheme.primary, size: 10),
       );
     }
     return null;

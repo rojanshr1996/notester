@@ -1,6 +1,7 @@
 import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:notester/utils/constants.dart';
+import 'package:go_router/go_router.dart';
 
 typedef DialogOptionBuilder<T> = Map<String, T?> Function();
 
@@ -32,7 +33,7 @@ Future<T?> showGenericDialog<T>({
               if (value != null) {
                 Utilities.returnDataCloseActivity(context, value);
               } else {
-                Utilities.closeActivity(context);
+                context.pop();
               }
             },
             child: Text(

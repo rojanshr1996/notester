@@ -10,7 +10,7 @@ class LogoWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // final themeProvider = context.watch<DarkThemeProvider>();
+    // final themeProvider = context.watch<ThemeCubit>();
     return Image.asset(
       path ?? "assets/notesterLogoTransparent.png",
       height: height,

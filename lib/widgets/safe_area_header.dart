@@ -9,14 +9,13 @@ class SafeAreaHeader extends StatelessWidget {
   final bool? right;
 
   const SafeAreaHeader(
-      {Key? key,
+      {super.key,
       required this.child,
       this.color,
       this.top,
       this.bottom,
       this.left,
-      this.right})
-      : super(key: key);
+      this.right});
   @override
   Widget build(BuildContext context) {
     return Container(

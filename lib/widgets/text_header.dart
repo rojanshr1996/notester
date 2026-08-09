@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:notester/utils/app_colors.dart';
 
 class TextHeader extends StatelessWidget {
   final String title;
@@ -54,7 +53,7 @@ class TextHeader extends StatelessWidget {
                     subtitle!,
                     style: subtitleStyle ??
                         appTheme.textTheme.bodyMedium
-                            ?.copyWith(color: AppColors.cBlack),
+                            ?.copyWith(color: appTheme.colorScheme.onSurface),
                     softWrap: true,
                     textAlign: textAlign,
                   )),

@@ -22,5 +22,5 @@
 //     builder: (context) => dialog,
 //   );
 
-//   return () => Utilities.closeActivity(context);
+//   return () => context.pop();
 // }

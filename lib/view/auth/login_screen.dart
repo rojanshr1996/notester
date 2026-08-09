@@ -6,19 +6,19 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:notester/bloc/authBloc/auth_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_event.dart';
-import 'package:notester/bloc/authBloc/auth_state.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+
+import 'package:notester/presentation/cubits/auth/auth_state.dart';
 import 'package:notester/helpers/loading/loading_screen.dart';
 import 'package:notester/services/auth_exceptions.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/utils/dialogs/error_dialog.dart';
 import 'package:notester/utils/utils.dart';
-import 'package:notester/view/route/routes.dart';
+import 'package:notester/utils/skeleton_extension.dart';
 import 'package:notester/widgets/custom_text_enter_field.dart';
 import 'package:notester/widgets/logo_widget.dart';
+import 'package:go_router/go_router.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 
 class LoginScreen extends StatefulWidget {
   final String message;
@@ -49,6 +49,10 @@ class LoginScreenState extends State<LoginScreen> {
       setState(() {});
     });
     super.initState();
+    // Initialize auth state once after the first frame
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      context.read<AuthCubit>().initialize();
+    });
   }
 
   @override
@@ -61,19 +65,19 @@ class LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    context.read<AuthBloc>().add(const AuthEventInitialize());
     return Container(
       color: Theme.of(context).primaryColor,
       child: SafeArea(
         child: RemoveFocus(
-          child: WillPopScope(
-            onWillPop: () async {
+          child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) return;
               SystemChannels.platform.invokeMethod('SystemNavigator.pop');
-              return true;
             },
             child: Scaffold(
               backgroundColor: Theme.of(context).primaryColor,
-              body: BlocConsumer<AuthBloc, AuthState>(
+              body: BlocConsumer<AuthCubit, AuthState>(
                 listener: (context, state) async {
                   if (state.isLoading) {
                     LoadingScreen().show(
@@ -85,10 +89,10 @@ class LoginScreenState extends State<LoginScreen> {
 
                   if (state is AuthStateLoggedIn) {
                     // Navigating to the post screen if the user is authenticated
-                    Utilities.removeNamedStackActivity(context, Routes.notes);
-                    // Utilities.removeNamedStackActivity(context, Routes.index);
+                    context.go(AppRoutes.notes);
+                    // context.go(AppRoutes.index);
                   } else if (state is AuthStateNeedsVerification) {
-                    Utilities.replaceNamedActivity(context, Routes.verifyEmail);
+                    context.pushReplacement(AppRoutes.verifyEmail);
                   }
                   if (state is AuthStateLoggedOut) {
                     if (state.exception is UserNotFoundException) {
@@ -141,8 +145,12 @@ class LoginScreenState extends State<LoginScreen> {
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodyMedium,
-                                          hintStyle:
-                                              CustomTextStyle.hintTextLight,
+                                          hintStyle: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                  color: Theme.of(context)
+                                                      .hintColor),
                                           validator: (value) => validateEmail(
                                               context: context, value: value!),
                                         ),
@@ -172,8 +180,12 @@ class LoginScreenState extends State<LoginScreen> {
                                             textInputType:
                                                 TextInputType.visiblePassword,
                                             obscureText: _obscureText.value,
-                                            hintStyle:
-                                                CustomTextStyle.hintTextLight,
+                                            hintStyle: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                    color: Theme.of(context)
+                                                        .hintColor),
                                             validator: (value) =>
                                                 validatePassword(
                                                     context: context,
@@ -184,15 +196,18 @@ class LoginScreenState extends State<LoginScreen> {
                                                 : IconButton(
                                                     onPressed: toggle,
                                                     icon: _obscureText.value
-                                                        ? const Icon(
-                                                            Icons.visibility,
-                                                            color: AppColors
-                                                                .cDarkBlue)
-                                                        : const Icon(
+                                                        ? Icon(Icons.visibility,
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .primary)
+                                                        : Icon(
                                                             Icons
                                                                 .visibility_off,
-                                                            color: AppColors
-                                                                .cDarkBlue),
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .primary),
                                                   ),
                                           ),
                                         ),
@@ -227,8 +242,8 @@ class LoginScreenState extends State<LoginScreen> {
                                     children: [
                                       TextButton(
                                         onPressed: () {
-                                          Utilities.openNamedActivity(
-                                              context, Routes.forgotPassword);
+                                          context
+                                              .push(AppRoutes.forgotPassword);
                                         },
                                         child: Text(
                                           "Forgot Password?",
@@ -244,8 +259,7 @@ class LoginScreenState extends State<LoginScreen> {
                                       ),
                                       TextButton(
                                         onPressed: () =>
-                                            Utilities.openNamedActivity(
-                                                context, Routes.register),
+                                            context.push(AppRoutes.register),
                                         child: Text(
                                           "Sign up",
                                           style: Theme.of(context)
@@ -271,10 +285,12 @@ class LoginScreenState extends State<LoginScreen> {
                                     borderRadius: BorderRadius.circular(10),
                                     splashBorderRadius:
                                         BorderRadius.circular(10),
-                                    buttonColor: AppColors.cFadedRed,
-                                    prefixIcon: const FaIcon(
-                                        FontAwesomeIcons.google,
-                                        color: AppColors.cWhite),
+                                    buttonColor:
+                                        Theme.of(context).colorScheme.error,
+                                    prefixIcon: FaIcon(FontAwesomeIcons.google,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary),
                                     onPressed: () =>
                                         _authenticateWithGoogle(context),
                                   ),
@@ -287,7 +303,16 @@ class LoginScreenState extends State<LoginScreen> {
                       );
                     });
                   }
-                  return Container();
+                  return Center(
+                    child: Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        shape: BoxShape.circle,
+                      ),
+                    ).asSkeleton(enabled: true),
+                  );
                 },
               ),
             ),
@@ -300,17 +325,16 @@ class LoginScreenState extends State<LoginScreen> {
   void _authenticateWithGoogle(context) {
     FocusScope.of(context).unfocus();
     // If email is valid adding new Event [SignInRequested].
-    BlocProvider.of<AuthBloc>(context).add(
-      const AuthEventGoogleSignIn(),
-    );
+    BlocProvider.of<AuthCubit>(context).googleSignIn();
   }
 
   void _authenticateWithEmailAndPassword(context) {
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
       // If email is valid adding new Event [SignInRequested].
-      BlocProvider.of<AuthBloc>(context).add(
-        AuthEventLogin(_emailController.text, _passwordController.text),
+      BlocProvider.of<AuthCubit>(context).login(
+        email: _emailController.text,
+        password: _passwordController.text,
       );
     }
   }

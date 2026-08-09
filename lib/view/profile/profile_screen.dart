@@ -2,21 +2,22 @@ import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:custom_widgets/custom_widgets.dart';
+import 'package:notester/core/service_locator.dart';
 import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/cloud/cloud_note.dart';
 import 'package:notester/services/cloud/firebase_cloud_storage.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/utils.dart';
 import 'package:notester/view/profile/edit_profile_dialog.dart';
 import 'package:notester/widgets/simple_circular_loader.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfileScreen extends StatefulWidget {
   final UserModel? profileData;
 
-  const ProfileScreen({Key? key, this.profileData}) : super(key: key);
+  const ProfileScreen({super.key, this.profileData});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -24,7 +25,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late final FirebaseCloudStorage _notesService;
-  final AuthServices _auth = AuthServices();
+  late final AuthServices _auth;
   String? get userId => _auth.currentUser == null ? "" : _auth.currentUser!.id;
 
   TextEditingController nameController = TextEditingController();
@@ -39,7 +40,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void initState() {
-    _notesService = FirebaseCloudStorage();
+    _auth = getIt<AuthServices>();
+    _notesService = getIt<FirebaseCloudStorage>();
     _imageFile = ValueNotifier<File?>(null);
     _imageUrl = ValueNotifier<String>("");
     _task = ValueNotifier<UploadTask?>(null);
@@ -158,7 +160,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       formKey: formKey,
                                       onUpdate: () {
                                         FocusScope.of(context).unfocus();
-                                        Utilities.closeActivity(context);
+                                        context.pop();
                                         _updateUser();
                                       },
                                     );
@@ -184,8 +186,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Container(
                                   height: Utilities.screenHeight(context) * 0.4,
                                   width: Utilities.screenWidth(context),
-                                  decoration: const BoxDecoration(
-                                      color: AppColors.cDarkBlue),
+                                  decoration: BoxDecoration(
+                                      color: Theme.of(context).primaryColor),
                                   child: ValueListenableBuilder(
                                     valueListenable: _imageFile,
                                     builder: (context, imageFile, _) {
@@ -207,10 +209,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                                     SimpleCircularLoader()),
                                                         errorWidget: (context,
                                                                 url, error) =>
-                                                            const Icon(
+                                                            Icon(
                                                           Icons.image,
                                                           color:
-                                                              AppColors.cLight,
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSurface,
                                                           size: 48,
                                                         ),
                                                       );
@@ -225,17 +229,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 height: Utilities.screenHeight(context) * 0.4,
                                 width: Utilities.screenWidth(context),
                                 decoration: BoxDecoration(
-                                    color: AppColors.cBlackShadow),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .shadow
+                                        .withValues(alpha: 0.5)),
                                 child: Center(
                                   child: Container(
-                                    decoration: const BoxDecoration(
-                                        color: AppColors.cDarkBlueAccent,
+                                    decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         shape: BoxShape.circle),
                                     child: Padding(
                                       padding: const EdgeInsets.all(12.0),
                                       child: Icon(
                                         Icons.photo_library,
-                                        color: AppColors.cDarkBlueLight,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimary,
                                         size: Utilities.screenHeight(context) *
                                             0.06,
                                       ),
@@ -258,11 +269,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.all(15.0),
-                            child: Container(
-                              width: Utilities.screenWidth(context),
-                              decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor,
-                                  borderRadius: BorderRadius.circular(15)),
+                            child: Material(
+                              color: Theme.of(context).primaryColor,
+                              borderRadius: BorderRadius.circular(15),
+                              clipBehavior: Clip.antiAlias,
                               child: Padding(
                                 padding: const EdgeInsets.all(15),
                                 child: ListView(
@@ -374,13 +384,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     alignment: Alignment.topCenter,
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: AppColors.cLight,
-                      color: AppColors.cGreen,
+                      backgroundColor:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context).colorScheme.primary,
                       minHeight: 10,
                     ),
                   );
           } else {
-            return Container(height: 10, width: 200, color: AppColors.cWhite);
+            return Container(
+                height: 10,
+                width: 200,
+                color: Theme.of(context).colorScheme.surface);
           }
         },
       );

@@ -1,0 +1,6 @@
+targets:
+  $default:
+    builders:
+      objectbox_generator:resolver:
+        generate_for:
+          - lib/**

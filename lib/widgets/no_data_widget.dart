@@ -5,10 +5,10 @@ class NoDataWidget extends StatelessWidget {
   final TextStyle? textStyle;
 
   const NoDataWidget({
-    Key? key,
+    super.key,
     required this.title,
     this.textStyle,
-  }) : super(key: key);
+  });
   @override
   Widget build(BuildContext context) {
     final style = textStyle ??
@@ -31,10 +31,10 @@ class RefreshNoData extends StatelessWidget {
   final TextStyle? textStyle;
 
   const RefreshNoData({
-    Key? key,
+    super.key,
     required this.title,
     this.textStyle,
-  }) : super(key: key);
+  });
   @override
   Widget build(BuildContext context) {
     final style = textStyle ??

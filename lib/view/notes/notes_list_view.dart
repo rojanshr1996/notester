@@ -1,9 +1,10 @@
+import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:notester/model/model.dart';
 import 'package:notester/services/cloud/cloud_note.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/constants.dart';
 import 'package:path/path.dart' as path;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +45,20 @@ class _NotesListViewState extends State<NotesListView> {
     super.initState();
   }
 
+  String _getPlainText(String text) {
+    if (text.isEmpty) return "";
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is List) {
+        final document = quill.Document.fromJson(decoded);
+        return document.toPlainText().trim();
+      }
+      return text.trim();
+    } catch (e) {
+      return text.trim();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return SliverPadding(
@@ -57,21 +72,25 @@ class _NotesListViewState extends State<NotesListView> {
         delegate: SliverChildBuilderDelegate(
           (BuildContext context, int index) {
             final note = widget.notes.elementAt(index);
+            final hasImage = note.imageUrl != null && note.imageUrl!.isNotEmpty;
+            final hasFile = note.fileUrl != null && note.fileUrl!.isNotEmpty;
+            final createdDateStr = note.createdDate;
+            final hasCreatedDate = createdDateStr != null && createdDateStr.isNotEmpty;
 
             return Card(
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12.0),
                   side: BorderSide(
-                      color: note.color ?? AppColors.transparent, width: 4)),
+                      color: note.color ?? Colors.transparent, width: 4)),
               color: Theme.of(context).primaryColor,
               elevation: 4,
               shadowColor: Theme.of(context).colorScheme.shadow,
               child: InkWell(
                 onTap: () {
-                  widget.onTap!(note);
+                  widget.onTap?.call(note);
                 },
                 onLongPress: () {
-                  widget.onLongPress!(note);
+                  widget.onLongPress?.call(note);
                 },
                 child: GridTile(
                   child: Padding(
@@ -79,19 +98,18 @@ class _NotesListViewState extends State<NotesListView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        note.createdDate == ""
-                            ? const SizedBox()
-                            : Text(
-                                DateFormat.yMMMd()
-                                    .format(DateTime.parse(note.createdDate!)),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                        fontWeight: medium,
-                                        fontSize: 9,
-                                        color: Theme.of(context).hintColor),
-                              ),
+                        if (hasCreatedDate)
+                          Text(
+                            DateFormat.yMMMd()
+                                .format(DateTime.parse(createdDateStr)),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    fontWeight: medium,
+                                    fontSize: 9,
+                                    color: Theme.of(context).hintColor),
+                          ),
                         const SizedBox(height: 4),
                         Text(
                           note.title,
@@ -101,103 +119,96 @@ class _NotesListViewState extends State<NotesListView> {
                           style: Theme.of(context).textTheme.displaySmall,
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          note.text,
-                          maxLines: 4,
-                          softWrap: true,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium,
+                        Expanded(
+                          child: Text(
+                            _getPlainText(note.text),
+                            maxLines: 3,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
-                        const Spacer(),
                         Row(
                           children: [
-                            note.imageUrl == "" && note.fileUrl == ""
-                                ? const SizedBox()
-                                : note.imageUrl == ""
-                                    ? const SizedBox()
-                                    : InkWell(
-                                        onTap: () {
-                                          if (note.imageUrl != "") {
-                                            widget.onImageTap!(note.imageUrl!);
-                                          }
-                                        },
-                                        child: Hero(
-                                          tag: note.imageUrl!,
-                                          child: Container(
-                                            height: 34,
-                                            width: 34,
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .scaffoldBackgroundColor,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              child: CachedNetworkImage(
-                                                imageUrl: "${note.imageUrl}",
-                                                fit: BoxFit.cover,
-                                                memCacheHeight: 50,
-                                                errorWidget:
-                                                    (context, url, error) =>
-                                                        Icon(
-                                                  Icons.error,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .surface,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
+                            if (hasImage)
+                              InkWell(
+                                onTap: () {
+                                  widget.onImageTap?.call(note.imageUrl!);
+                                },
+                                child: Hero(
+                                  tag: note.imageUrl!,
+                                  child: Container(
+                                    height: 34,
+                                    width: 34,
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context)
+                                          .scaffoldBackgroundColor,
+                                      borderRadius:
+                                          BorderRadius.circular(10),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius:
+                                          BorderRadius.circular(10),
+                                      child: CachedNetworkImage(
+                                        imageUrl: note.imageUrl!,
+                                        fit: BoxFit.cover,
+                                        memCacheHeight: 50,
+                                        errorWidget:
+                                            (context, url, error) =>
+                                                Icon(
+                                          Icons.error,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .surface,
                                         ),
                                       ),
-                            note.imageUrl == "" && note.fileUrl == ""
-                                ? const SizedBox()
-                                : SizedBox(width: note.imageUrl == "" ? 0 : 15),
-                            note.imageUrl == "" && note.fileUrl == ""
-                                ? const SizedBox()
-                                : note.fileUrl == ""
-                                    ? const SizedBox()
-                                    : InkWell(
-                                        onTap: () {
-                                          if (note.fileUrl != "") {
-                                            widget.onFileTap!(Args(
-                                                fileUrl: note.fileUrl!,
-                                                fileName: note.fileName ?? ""));
-                                          }
-                                        },
-                                        child: Container(
-                                          height: 34,
-                                          width: 34,
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context)
-                                                .scaffoldBackgroundColor,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Icon(
-                                              path.extension(note.fileName!) ==
-                                                      ".pdf"
-                                                  ? Icons.picture_as_pdf
-                                                  : path.extension(
-                                                              note.fileName!) ==
-                                                          ".pptx"
-                                                      ? Icons.present_to_all
-                                                      : Icons.file_copy,
-                                              size: 20,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .surface),
-                                        ),
-                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (hasImage && hasFile) const SizedBox(width: 15),
+                            if (hasFile)
+                              InkWell(
+                                onTap: () {
+                                  widget.onFileTap?.call(Args(
+                                      fileUrl: note.fileUrl!,
+                                      fileName: note.fileName ?? ""));
+                                },
+                                child: Container(
+                                  height: 34,
+                                  width: 34,
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .scaffoldBackgroundColor,
+                                    borderRadius:
+                                        BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                      (note.fileName != null && path.extension(note.fileName!) == ".pdf")
+                                          ? Icons.picture_as_pdf
+                                          : (note.fileName != null && path.extension(note.fileName!) == ".pptx")
+                                              ? Icons.present_to_all
+                                              : Icons.file_copy,
+                                      size: 20,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary),
+                                ),
+                              ),
                             const Spacer(),
-                            note.favourite == null
-                                ? const SizedBox()
-                                : note.favourite!
-                                    ? Icon(Icons.star,
-                                        color: Theme.of(context).indicatorColor)
-                                    : const SizedBox()
+                            if (note.reminder != null && note.reminder!.isNotEmpty) ...[
+                              Icon(
+                                Icons.alarm,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            if (note.favourite == true)
+                              Icon(Icons.star,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .secondary),
                           ],
                         )
                       ],

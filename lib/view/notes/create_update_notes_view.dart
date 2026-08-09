@@ -5,38 +5,74 @@ import 'package:custom_widgets/custom_widgets.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:like_button/like_button.dart';
+import 'package:notester/core/service_locator.dart';
 import 'package:notester/cubit/pdf_download/pdf_download_cubit.dart';
 import 'package:notester/cubit/pdf_download/pdf_download_state.dart';
+import 'package:notester/data/local/entities/local_folder.dart';
+import 'package:notester/domain/repositories/folder_repository.dart';
+import 'package:notester/domain/repositories/tag_repository.dart';
 import 'package:notester/model/model.dart';
+import 'package:notester/presentation/cubits/note_editor/note_editor_cubit.dart';
+import 'package:notester/presentation/cubits/reminder/reminder_cubit.dart';
+import 'package:notester/presentation/routes/app_router.dart';
+import 'package:notester/services/ad_service.dart';
 import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/cloud/cloud_note.dart';
 import 'package:notester/services/cloud/firebase_cloud_storage.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/utils/utils.dart';
 import 'package:notester/view/notes/color_slider.dart';
-import 'package:notester/view/route/routes.dart';
+import 'package:notester/widgets/simple_circular_loader.dart';
+import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as path;
-import 'package:path/path.dart';
 
-class CreateUpdateNoteView extends StatefulWidget {
+class CreateUpdateNoteView extends StatelessWidget {
   final CloudNote? note;
   const CreateUpdateNoteView({super.key, this.note});
 
   @override
-  CreateUpdateNoteViewState createState() => CreateUpdateNoteViewState();
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) => NoteEditorCubit(initialContent: note?.text),
+        ),
+        BlocProvider(
+          create: (context) => ReminderCubit()
+            ..loadReminder(
+              note?.reminder != null && note!.reminder!.isNotEmpty
+                  ? DateTime.tryParse(note!.reminder!)
+                  : null,
+            ),
+        ),
+      ],
+      child: _CreateUpdateNoteViewContent(note: note),
+    );
+  }
 }
 
-class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
-  final AuthServices auth = AuthServices();
+class _CreateUpdateNoteViewContent extends StatefulWidget {
+  final CloudNote? note;
+  const _CreateUpdateNoteViewContent({this.note});
+
+  @override
+  _CreateUpdateNoteViewContentState createState() => _CreateUpdateNoteViewContentState();
+}
+
+class _CreateUpdateNoteViewContentState extends State<_CreateUpdateNoteViewContent> {
+  late final AuthServices auth;
   CloudNote? _note;
   late final FirebaseCloudStorage _notesService;
+  late final AdService _adService;
   late final TextEditingController _titleController;
-  late final TextEditingController _textController;
+  late NoteEditorCubit _noteEditorCubit;
+  late quill.QuillController _quillController;
+  late final FocusNode _focusNode;
   late ValueNotifier<Color> _color;
   late ValueNotifier<File?> _imageFile;
   late ValueNotifier<File?> _file;
@@ -47,12 +83,16 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
   late ValueNotifier<String> _fileName;
   late ValueNotifier<String> _reminder;
   late ValueNotifier<String> _createdDate;
+  late ValueNotifier<String?> _selectedFolderId;
+  late ValueNotifier<List<String>> _tags;
+  late final Future<CloudNote> _noteFuture;
   double progress = 0.0;
   bool favourite = false;
 
   @override
   void initState() {
-    _color = ValueNotifier<Color>(AppColors.cWhite);
+    super.initState();
+    _color = ValueNotifier<Color>(Colors.white);
     _imageFile = ValueNotifier<File?>(null);
     _file = ValueNotifier<File?>(null);
     _task = ValueNotifier<UploadTask?>(null);
@@ -62,90 +102,61 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
     _fileName = ValueNotifier<String>("");
     _reminder = ValueNotifier<String>("");
     _createdDate = ValueNotifier<String>("");
-    _notesService = FirebaseCloudStorage();
+    _selectedFolderId = ValueNotifier<String?>(widget.note?.folderId);
+    _tags = ValueNotifier<List<String>>(List<String>.from(widget.note?.tags ?? []));
+    auth = getIt<AuthServices>();
+    _notesService = getIt<FirebaseCloudStorage>();
+    _adService = getIt<AdService>();
+    _adService.loadInterstitialAd();
     _titleController = TextEditingController();
-    _textController = TextEditingController();
-    super.initState();
+    _focusNode = FocusNode();
+    _noteEditorCubit = context.read<NoteEditorCubit>();
+    _quillController = _noteEditorCubit.controller;
+    _setupTextControllerListener();
+    _noteFuture = createOrGetExistingNote();
   }
 
-  void _titleControllerListener() async {
-    final note = _note;
-    if (note == null) {
-      return;
-    }
-    final text = _textController.text;
-    final title = _titleController.text.trim();
-    await _notesService.updateNote(
-      documentId: note.documentId,
-      createdDate:
-          _createdDate.value == "" ? "${DateTime.now()}" : _createdDate.value,
-      // createdDate: "${DateTime.now()}",
-      text: text,
-      title: title,
-      imageUrl: _imageUrl.value,
-      fileUrl: _fileUrl.value,
-      fileName: _fileName.value,
-      favourite: favourite,
-      reminder: _reminder.value,
-    );
+  void _titleControllerListener() {
+    if (_note == null) return;
+    _noteEditorCubit.onContentChanged(_saveNoteIfTextNotEmpty);
   }
 
-  void _textControllerListener() async {
-    final note = _note;
-    if (note == null) {
-      return;
-    }
-    final text = _textController.text.trim();
-    final title = _titleController.text.trim();
-    await _notesService.updateNote(
-      documentId: note.documentId,
-      createdDate:
-          _createdDate.value == "" ? "${DateTime.now()}" : _createdDate.value,
-      // createdDate: "${DateTime.now()}",
-      text: text,
-      title: title,
-      imageUrl: _imageUrl.value,
-      fileUrl: _fileUrl.value,
-      fileName: _fileName.value,
-      favourite: favourite,
-      reminder: _reminder.value,
-    );
+  void _textControllerListener() {
+    if (_note == null) return;
+    _noteEditorCubit.onContentChanged(_saveNoteIfTextNotEmpty);
   }
 
   void _setupTextControllerListener() {
-    _textController.removeListener(_textControllerListener);
-    _textController.addListener(_textControllerListener);
+    _quillController.removeListener(_textControllerListener);
+    _quillController.addListener(_textControllerListener);
     _titleController.removeListener(_titleControllerListener);
     _titleController.addListener(_titleControllerListener);
   }
 
-  Future<CloudNote> createOrGetExistingNote(BuildContext context) async {
-    // final widget.note = context.getArgument<CloudNote>();
-
+  Future<CloudNote> createOrGetExistingNote() async {
     if (widget.note != null) {
       _note = widget.note;
       if (_note?.color != null) {
         _color.value = _note!.color!;
       }
-      _textController.text = widget.note!.text;
+      if (widget.note!.text.isNotEmpty) {
+        _noteEditorCubit.loadContent(widget.note!.text);
+      }
       _titleController.text = widget.note!.title;
 
       if (_note!.imageUrl != "") {
         if (_imageUrl.value == "" || _imageUrl.value == _note!.imageUrl) {
           _imageUrl.value = _note!.imageUrl!;
-          // setState(() {});
         }
       }
       if (_note!.fileUrl != "") {
         if (_fileUrl.value == "" || _fileUrl.value == _note!.fileUrl) {
           _fileUrl.value = _note!.fileUrl!;
-          // setState(() {});
         }
       }
       if (_note!.fileName != "") {
         if (_fileName.value == "" || _fileName.value == _note!.fileName) {
           _fileName.value = _note!.fileName!;
-          // setState(() {});
         }
       }
       if (_note!.favourite != null) {
@@ -164,52 +175,86 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
     if (existingNote != null) {
       return existingNote;
     }
-    final currentUser = AuthServices().currentUser!;
+    final currentUser = auth.currentUser!;
     final userId = currentUser.id;
     final newNote = await _notesService.createNewNote(ownerUserId: userId);
     _note = newNote;
     return newNote;
   }
 
-  void _deleteNoteIfTextIsEmpty() {
+  Future<void> _saveNoteIfTextNotEmpty({
+    String? capturedTitle,
+    String? capturedText,
+    Color? capturedColor,
+    String? capturedImageUrl,
+    String? capturedFileUrl,
+    String? capturedFileName,
+    String? capturedReminder,
+    String? capturedCreatedDate,
+  }) async {
     final note = _note;
-    if (_textController.text.isEmpty &&
-        note != null &&
-        _imageUrl.value == "" &&
-        _fileUrl.value == "") {
-      _notesService.deleteNote(documentId: note.documentId);
-    }
-  }
+    final text = capturedText ?? _noteEditorCubit.getDeltaJson();
+    final title = (capturedTitle ?? _titleController.text).trim();
+    final color = capturedColor ?? _color.value;
+    final imageUrl = capturedImageUrl ?? _imageUrl.value;
+    final fileUrl = capturedFileUrl ?? _fileUrl.value;
+    final fileName = capturedFileName ?? _fileName.value;
+    final reminder = capturedReminder ?? _reminder.value;
+    final createdDate = capturedCreatedDate ?? _createdDate.value;
+    final isEmpty = capturedText != null ? text.isEmpty : _noteEditorCubit.isEmpty;
 
-  void _saveNoteIfTextNotEmpty() async {
-    final note = _note;
-    final text = _textController.text.trim();
-    final title = _titleController.text.trim();
-    final color = _color.value;
+    final hasContent = !isEmpty || title.isNotEmpty || imageUrl.isNotEmpty || fileUrl.isNotEmpty;
 
-    if (note != null && text.isNotEmpty) {
+    if (note != null && hasContent) {
       await _notesService.updateNote(
         documentId: note.documentId,
-        createdDate:
-            _createdDate.value == "" ? "${DateTime.now()}" : _createdDate.value,
-        // createdDate: "${DateTime.now()}",
+        createdDate: createdDate == "" ? "${DateTime.now()}" : createdDate,
         text: text,
         title: title,
-        color: "${color.value}",
-        imageUrl: _imageUrl.value,
-        fileUrl: _fileUrl.value,
-        fileName: _fileName.value,
+        color: "${color.toARGB32()}",
+        imageUrl: imageUrl,
+        fileUrl: fileUrl,
+        fileName: fileName,
         favourite: favourite,
-        reminder: _reminder.value,
+        reminder: reminder,
+        tags: _tags.value,
+        folderId: _selectedFolderId.value,
       );
     }
   }
 
   @override
   void dispose() {
-    _deleteNoteIfTextIsEmpty();
-    _saveNoteIfTextNotEmpty();
-    _textController.dispose();
+    _quillController.removeListener(_textControllerListener);
+    _titleController.removeListener(_titleControllerListener);
+
+    final title = _titleController.text;
+    final text = _noteEditorCubit.getDeltaJson();
+    final isContentEmpty = _noteEditorCubit.isEmpty && title.trim().isEmpty;
+    final color = _color.value;
+    final imageUrl = _imageUrl.value;
+    final fileUrl = _fileUrl.value;
+    final fileName = _fileName.value;
+    final reminder = _reminder.value;
+    final createdDate = _createdDate.value;
+
+    final note = _note;
+    if (isContentEmpty && note != null && imageUrl.isEmpty && fileUrl.isEmpty) {
+      _notesService.deleteNote(documentId: note.documentId);
+    } else if (note != null) {
+      _saveNoteIfTextNotEmpty(
+        capturedTitle: title,
+        capturedText: text,
+        capturedColor: color,
+        capturedImageUrl: imageUrl,
+        capturedFileUrl: fileUrl,
+        capturedFileName: fileName,
+        capturedReminder: reminder,
+        capturedCreatedDate: createdDate,
+      );
+    }
+
+    _focusNode.dispose();
     _titleController.dispose();
     _imageFile.dispose();
     _file.dispose();
@@ -220,7 +265,139 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
     _taskFile.dispose();
     _reminder.dispose();
     _createdDate.dispose();
+    _selectedFolderId.dispose();
+    _tags.dispose();
     super.dispose();
+  }
+
+  void _showFolderPickerModal(BuildContext context, List<LocalFolder> folders, String? currentFolderId) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).primaryColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (bottomSheetContext) {
+        final theme = Theme.of(bottomSheetContext);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Select Folder',
+                  style: theme.textTheme.headlineSmall,
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.folder_off_outlined, color: theme.hintColor),
+                title: Text(
+                  'No Folder',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                trailing: currentFolderId == null ? Icon(Icons.check, color: theme.colorScheme.primary) : null,
+                onTap: () {
+                  _selectedFolderId.value = null;
+                  _saveNoteIfTextNotEmpty();
+                  Navigator.pop(bottomSheetContext);
+                },
+              ),
+              const Divider(height: 1),
+              ...folders.map((folder) => ListTile(
+                    leading: const Icon(Icons.folder, color: Colors.amber),
+                    title: Text(
+                      folder.name,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    trailing: currentFolderId == folder.firebaseId
+                        ? Icon(Icons.check, color: theme.colorScheme.primary)
+                        : null,
+                    onTap: () {
+                      _selectedFolderId.value = folder.firebaseId;
+                      _saveNoteIfTextNotEmpty();
+                      Navigator.pop(bottomSheetContext);
+                    },
+                  )),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showAddTagDialog(BuildContext context) {
+    final textController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: theme.primaryColor,
+          title: Text(
+            'Add Tag',
+            style: theme.textTheme.headlineSmall,
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Create a tag to organize and quickly filter your notes.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: textController,
+                autofocus: true,
+                style: theme.textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  labelText: 'Tag Name',
+                  labelStyle: theme.textTheme.bodyMedium,
+                  hintText: 'e.g., Work, Personal, Ideas',
+                  hintStyle: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.hintColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                'Cancel',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: theme.colorScheme.onPrimary,
+              ),
+              onPressed: () {
+                final tag = textController.text.trim();
+                if (tag.isNotEmpty && !_tags.value.contains(tag)) {
+                  final userId = auth.currentUser?.id ?? '';
+                  getIt<TagRepository>().createTag(ownerUserId: userId, name: tag);
+                  _tags.value = List<String>.from(_tags.value)..add(tag);
+                  _saveNoteIfTextNotEmpty();
+                }
+                Navigator.of(dialogContext).pop();
+              },
+              child: Text(
+                'Add',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onPrimary,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   addImage(BuildContext context) async {
@@ -231,7 +408,7 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
         _notesService.deleteFile(_imageUrl.value);
       }
       _imageUrl.value = "";
-      _saveNoteIfTextNotEmpty();
+      await _saveNoteIfTextNotEmpty();
       _imageFile.value = File(result.path);
       uploadImage();
     }
@@ -245,7 +422,7 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
         _notesService.deleteFile(_fileUrl.value);
       }
       _fileUrl.value = "";
-      _saveNoteIfTextNotEmpty();
+      await _saveNoteIfTextNotEmpty();
       _file.value = result;
       uploadFile();
     }
@@ -263,25 +440,12 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
             ),
           );
         } else if (state is PdfDownloadSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'PDF saved to: ${state.filePath}',
-                style: const TextStyle(color: AppColors.cWhite),
-              ),
-              duration: const Duration(seconds: 3),
-              action: SnackBarAction(
-                label: 'OK',
-                onPressed: () {},
-              ),
-              backgroundColor: AppColors.cGreen,
-            ),
-          );
+          OpenFile.open(state.filePath);
         } else if (state is PdfDownloadError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.message),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -289,9 +453,6 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
       child: RemoveFocus(
         child: Scaffold(
           appBar: AppBar(
-            // shadowColor: Theme.of(context).colorScheme.shadow,
-            // backgroundColor: Theme.of(context).colorScheme.onPrimary,
-            // elevation: 2,
             title: const Text("Add note"),
             actions: [
               IconButton(
@@ -304,30 +465,32 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
               Padding(
                 padding: const EdgeInsets.all(10.0),
                 child: ElevatedButton(
-                  onPressed: () {
-                    Utilities.closeActivity(context);
+                  onPressed: () async {
+                    _adService.showInterstitialAd();
+                    await _noteEditorCubit.saveImmediately(_saveNoteIfTextNotEmpty);
+                    if (context.mounted) {
+                      Utilities.closeActivity(context);
+                    }
                   },
                   style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.all<Color>(
-                        Theme.of(context).colorScheme.primary),
+                    backgroundColor: WidgetStateProperty.all<Color>(Theme.of(context).colorScheme.primary),
                   ),
                   child: Text(
                     "Save",
                     style: Theme.of(context)
                         .textTheme
                         .bodyMedium!
-                        .copyWith(color: AppColors.cWhite),
+                        .copyWith(color: Theme.of(context).colorScheme.onPrimary),
                   ),
                 ),
               ),
             ],
           ),
-          body: FutureBuilder(
-            future: createOrGetExistingNote(context),
+          body: FutureBuilder<CloudNote>(
+            future: _noteFuture,
             builder: (context, snapshot) {
               switch (snapshot.connectionState) {
                 case ConnectionState.done:
-                  _setupTextControllerListener();
                   return ValueListenableBuilder(
                     valueListenable: _color,
                     builder: (context, color, _) {
@@ -336,189 +499,49 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 10),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: ElevatedButton.icon(
-                                        style: ButtonStyle(
-                                          backgroundColor:
-                                              WidgetStateProperty.all<Color>(
-                                                  Theme.of(context)
-                                                      .colorScheme
-                                                      .primary),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.image,
-                                          size: 18,
-                                          color: AppColors.cWhite,
-                                        ),
-                                        onPressed: () {
-                                          FocusScope.of(context).unfocus();
-                                          addImage(context);
-                                        },
-                                        label: Text(
-                                          "Add Image",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium!
-                                              .copyWith(
-                                                  color: AppColors.cWhite,
-                                                  fontWeight: medium),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 15),
-                                    Expanded(
-                                      child: ElevatedButton.icon(
-                                        style: ButtonStyle(
-                                          backgroundColor:
-                                              WidgetStateProperty.all<Color>(
-                                                  Theme.of(context)
-                                                      .colorScheme
-                                                      .primary),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.file_copy,
-                                          size: 18,
-                                          color: AppColors.cWhite,
-                                        ),
-                                        onPressed: () {
-                                          FocusScope.of(context).unfocus();
-                                          addFile(context);
-                                        },
-                                        label: Text(
-                                          "Add File",
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium!
-                                              .copyWith(
-                                                  color: AppColors.cWhite,
-                                                  fontWeight: medium),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                               Expanded(
                                 child: SingleChildScrollView(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 16, vertical: 10),
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                         child: Row(
                                           children: [
                                             ValueListenableBuilder(
                                               valueListenable: _createdDate,
-                                              builder:
-                                                  (context, createdDate, _) {
+                                              builder: (context, createdDate, _) {
                                                 return Expanded(
-                                                  child: _createdDate.value ==
-                                                          ""
+                                                  child: _createdDate.value == ""
                                                       ? const SizedBox()
                                                       : Text(
-                                                          DateFormat.yMMMMd().format(
-                                                              DateTime.parse(
-                                                                  _createdDate
-                                                                      .value)),
-                                                          style: Theme.of(
-                                                                  context)
-                                                              .textTheme
-                                                              .bodySmall
-                                                              ?.copyWith(
-                                                                  fontWeight:
-                                                                      medium,
-                                                                  color: Theme.of(
-                                                                          context)
-                                                                      .hintColor),
+                                                          DateFormat.yMMMMd()
+                                                              .format(DateTime.parse(_createdDate.value)),
+                                                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                              fontWeight: medium, color: Theme.of(context).hintColor),
                                                         ),
                                                 );
                                               },
                                             ),
                                             const Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.end,
-                                              children: [
-                                                // OutlinedButton.icon(
-                                                //   icon: Icon(
-                                                //     Icons.access_time,
-                                                //     size: 16,
-                                                //     color: Theme.of(context).colorScheme.surface,
-                                                //   ),
-                                                //   onPressed: () {
-                                                //     date_time_picker.DatePicker.showDateTimePicker(
-                                                //       context,
-                                                //       showTitleActions: true,
-                                                //       minTime: DateTime.now(),
-                                                //       currentTime: DateTime.now(),
-                                                //       maxTime: DateTime(2200, 1, 1),
-                                                //       onConfirm: (date) {
-                                                //         _reminder.value = date.toString();
-                                                //       },
-                                                //       locale: date_time_picker.LocaleType.en,
-                                                //     );
-                                                //   },
-                                                //   label: Text(
-                                                //     "Reminder",
-                                                //     style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                                                //         color: Theme.of(context).colorScheme.surface, fontWeight: medium),
-                                                //   ),
-                                                // ),
-                                                // ValueListenableBuilder(
-                                                //   valueListenable: _reminder,
-                                                //   builder: (context, reminder, _) {
-                                                //     return Row(
-                                                //       children: [
-                                                //         _reminder.value == ""
-                                                //             ? const SizedBox()
-                                                //             : InkWell(
-                                                //                 onTap: () {
-                                                //                   _reminder.value = "";
-                                                //                 },
-                                                //                 child: const Icon(Icons.close,
-                                                //                     size: 14, color: AppColors.cRed),
-                                                //               ),
-                                                //         const SizedBox(width: 8),
-                                                //         Text(
-                                                //           _reminder.value == ""
-                                                //               ? ""
-                                                //               : "${DateFormat.yMMMMd().format(DateTime.parse(_reminder.value))}, ${DateFormat.jm().format(DateTime.parse(_reminder.value))}",
-                                                //           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                                //               fontWeight: medium,
-                                                //               fontSize: 10,
-                                                //               color: Theme.of(context).hintColor),
-                                                //         ),
-                                                //       ],
-                                                //     );
-                                                //   },
-                                                // ),
-                                              ],
+                                              crossAxisAlignment: CrossAxisAlignment.end,
+                                              children: [],
                                             ),
                                           ],
                                         ),
                                       ),
                                       Padding(
-                                        padding: const EdgeInsets.only(
-                                            left: 16, right: 12),
+                                        padding: const EdgeInsets.only(left: 16, right: 12),
                                         child: Row(
                                           children: [
                                             Padding(
-                                              padding: const EdgeInsets.only(
-                                                  right: 8),
+                                              padding: const EdgeInsets.only(right: 8),
                                               child: Container(
                                                 height: 40,
                                                 width: 40,
                                                 decoration: BoxDecoration(
                                                     shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                        color:
-                                                            AppColors.cWhite),
+                                                    border: Border.all(color: Theme.of(context).colorScheme.primary),
                                                     color: _color.value),
                                               ),
                                             ),
@@ -526,32 +549,16 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                             Expanded(
                                               child: TextField(
                                                 controller: _titleController,
-                                                keyboardType:
-                                                    TextInputType.multiline,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium
-                                                    ?.copyWith(
-                                                        fontWeight: bold),
+                                                keyboardType: TextInputType.multiline,
+                                                style:
+                                                    Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: bold),
                                                 maxLines: null,
-                                                textCapitalization:
-                                                    TextCapitalization
-                                                        .sentences,
+                                                textCapitalization: TextCapitalization.sentences,
                                                 decoration: InputDecoration(
                                                   hintText: "Enter title... ",
-                                                  hintStyle: Theme.of(context)
-                                                      .textTheme
-                                                      .titleMedium
-                                                      ?.copyWith(
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .colorScheme
-                                                                  .surface,
-                                                          fontWeight: medium),
-                                                  border:
-                                                      const UnderlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide.none),
+                                                  hintStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                      color: Theme.of(context).hintColor, fontWeight: medium),
+                                                  border: const UnderlineInputBorder(borderSide: BorderSide.none),
                                                 ),
                                               ),
                                             ),
@@ -561,13 +568,10 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                               likeBuilder: (bool isLiked) {
                                                 favourite = isLiked;
                                                 return Icon(
-                                                  isLiked
-                                                      ? Icons.star
-                                                      : Icons.star_border,
+                                                  isLiked ? Icons.star : Icons.star_border,
                                                   color: isLiked
-                                                      ? Theme.of(context)
-                                                          .indicatorColor
-                                                      : AppColors.cFadedBlue,
+                                                      ? Theme.of(context).colorScheme.secondary
+                                                      : Theme.of(context).hintColor,
                                                   size: 36,
                                                 );
                                               },
@@ -576,135 +580,385 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                         ),
                                       ),
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 16),
-                                        child: TextField(
-                                          controller: _textController,
-                                          keyboardType: TextInputType.multiline,
-                                          textCapitalization:
-                                              TextCapitalization.sentences,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelLarge
-                                              ?.copyWith(
-                                                  fontWeight: regular,
-                                                  height: 1.4),
-                                          maxLines: null,
-                                          decoration: InputDecoration(
-                                            hintText: "Enter new note... ",
-                                            hintStyle: Theme.of(context)
-                                                .textTheme
-                                                .labelLarge
-                                                ?.copyWith(
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .surface,
-                                                    fontWeight: regular),
-                                            border: const UnderlineInputBorder(
-                                                borderSide: BorderSide.none),
-                                          ),
+                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          children: [
+                                             ValueListenableBuilder<String>(
+                                               valueListenable: _reminder,
+                                               builder: (context, reminderVal, _) {
+                                                 final reminderDate =
+                                                     reminderVal.isNotEmpty ? DateTime.tryParse(reminderVal) : null;
+                                                 if (reminderDate == null) {
+                                                   return ActionChip(
+                                                     avatar: Icon(
+                                                       Icons.alarm_add_outlined,
+                                                       size: 16,
+                                                       color: Theme.of(context).iconTheme.color,
+                                                     ),
+                                                     label: Text(
+                                                       'Set Reminder',
+                                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                             fontWeight: semibold,
+                                                             color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                           ),
+                                                     ),
+                                                     backgroundColor: Theme.of(context).primaryColor,
+                                                     side: BorderSide(
+                                                       color: Theme.of(context).hintColor.withValues(alpha: 0.3),
+                                                     ),
+                                                     onPressed: () async {
+                                                       final picked = await ReminderCubit.pickDateTime(context);
+                                                       if (picked != null) {
+                                                         _reminder.value = picked.toIso8601String();
+                                                         final notifId = _note?.documentId.hashCode.abs() ??
+                                                             DateTime.now().millisecondsSinceEpoch.abs();
+                                                         final title = _titleController.text.trim().isEmpty
+                                                             ? 'Note Reminder'
+                                                             : _titleController.text.trim();
+                                                         final body = _noteEditorCubit.getPlainText().trim().isEmpty
+                                                             ? 'You have a scheduled note reminder'
+                                                             : _noteEditorCubit.getPlainText().trim();
+                                                         if (context.mounted) {
+                                                           await context.read<ReminderCubit>().setReminder(
+                                                                 notificationId: notifId,
+                                                                 title: title,
+                                                                 body: body,
+                                                                 scheduledDate: picked,
+                                                               );
+                                                         }
+                                                         await _saveNoteIfTextNotEmpty();
+                                                       }
+                                                     },
+                                                   );
+                                                 } else {
+                                                   final formatted = DateFormat('MMM d, h:mm a').format(reminderDate);
+                                                   return InputChip(
+                                                     avatar: Icon(
+                                                       Icons.alarm,
+                                                       size: 18,
+                                                       color: Theme.of(context).colorScheme.primary,
+                                                     ),
+                                                     label: Text(
+                                                       formatted,
+                                                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                             fontWeight: semibold,
+                                                             color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                           ),
+                                                     ),
+                                                     backgroundColor: Theme.of(context).primaryColor,
+                                                     side: BorderSide(
+                                                       color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+                                                     ),
+                                                     onPressed: () async {
+                                                       final picked = await ReminderCubit.pickDateTime(context,
+                                                           initialDate: reminderDate);
+                                                       if (picked != null) {
+                                                         _reminder.value = picked.toIso8601String();
+                                                         final notifId = _note?.documentId.hashCode.abs() ??
+                                                             DateTime.now().millisecondsSinceEpoch.abs();
+                                                         final title = _titleController.text.trim().isEmpty
+                                                             ? 'Note Reminder'
+                                                             : _titleController.text.trim();
+                                                         final body = _noteEditorCubit.getPlainText().trim().isEmpty
+                                                             ? 'You have a scheduled note reminder'
+                                                             : _noteEditorCubit.getPlainText().trim();
+                                                         if (context.mounted) {
+                                                           await context.read<ReminderCubit>().setReminder(
+                                                                 notificationId: notifId,
+                                                                 title: title,
+                                                                 body: body,
+                                                                 scheduledDate: picked,
+                                                               );
+                                                         }
+                                                         await _saveNoteIfTextNotEmpty();
+                                                       }
+                                                     },
+                                                     onDeleted: () async {
+                                                       final notifId = _note?.documentId.hashCode.abs() ??
+                                                           DateTime.now().millisecondsSinceEpoch.abs();
+                                                       await context.read<ReminderCubit>().cancelReminder(
+                                                             notificationId: notifId,
+                                                           );
+                                                       _reminder.value = '';
+                                                       await _saveNoteIfTextNotEmpty();
+                                                     },
+                                                     deleteIcon: Icon(
+                                                       Icons.cancel,
+                                                       size: 16,
+                                                       color: Theme.of(context).hintColor,
+                                                     ),
+                                                   );
+                                                 }
+                                               },
+                                             ),
+                                             ValueListenableBuilder<String?>(
+                                              valueListenable: _selectedFolderId,
+                                              builder: (context, selectedFolderId, _) {
+                                                final userId = auth.currentUser?.id ?? '';
+                                                return StreamBuilder<List<LocalFolder>>(
+                                                  stream: getIt<FolderRepository>().getFolders(ownerUserId: userId),
+                                                  builder: (context, snapshot) {
+                                                    final folders = snapshot.data ?? [];
+                                                    LocalFolder? currentFolder;
+                                                    if (selectedFolderId != null) {
+                                                      try {
+                                                        currentFolder =
+                                                            folders.firstWhere((f) => f.firebaseId == selectedFolderId);
+                                                      } catch (_) {}
+                                                    }
+                                                    return InputChip(
+                                                      avatar: Icon(
+                                                        Icons.folder_outlined,
+                                                        size: 18,
+                                                        color: Theme.of(context).iconTheme.color,
+                                                      ),
+                                                      label: Text(
+                                                        currentFolder?.name ?? 'No Folder',
+                                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                              fontWeight: semibold,
+                                                              color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                            ),
+                                                      ),
+                                                      backgroundColor: Theme.of(context).primaryColor,
+                                                      side: BorderSide(
+                                                        color: Theme.of(context).hintColor.withValues(alpha: 0.3),
+                                                      ),
+                                                      onPressed: () {
+                                                        _showFolderPickerModal(context, folders, selectedFolderId);
+                                                      },
+                                                    );
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                            ValueListenableBuilder<List<String>>(
+                                              valueListenable: _tags,
+                                              builder: (context, tagsList, _) {
+                                                return Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                                  children: [
+                                                    ...tagsList.map((tag) => Chip(
+                                                          label: Text(
+                                                            '#$tag',
+                                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                                  fontWeight: semibold,
+                                                                  color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                                ),
+                                                          ),
+                                                          backgroundColor: Theme.of(context).primaryColor,
+                                                          side: BorderSide(
+                                                            color:
+                                                                Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                                                          ),
+                                                          onDeleted: () {
+                                                            final updated = List<String>.from(_tags.value)..remove(tag);
+                                                            _tags.value = updated;
+                                                            _saveNoteIfTextNotEmpty();
+                                                          },
+                                                          deleteIcon: Icon(
+                                                            Icons.cancel,
+                                                            size: 16,
+                                                            color: Theme.of(context).hintColor,
+                                                          ),
+                                                        )),
+                                                    ActionChip(
+                                                      avatar: Icon(
+                                                        Icons.add,
+                                                        size: 16,
+                                                        color: Theme.of(context).iconTheme.color,
+                                                      ),
+                                                      label: Text(
+                                                        'Add Tag',
+                                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                              fontWeight: semibold,
+                                                              color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                            ),
+                                                      ),
+                                                      backgroundColor: Theme.of(context).primaryColor,
+                                                      side: BorderSide(
+                                                        color: Theme.of(context).hintColor.withValues(alpha: 0.3),
+                                                      ),
+                                                      onPressed: () {
+                                                        _showAddTagDialog(context);
+                                                      },
+                                                    ),
+                                                  ],
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                                        child: Column(
+                                          children: [
+                                            Container(
+                                              margin: const EdgeInsets.symmetric(vertical: 8),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context).primaryColor,
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: Theme.of(context).dividerColor.withValues(alpha: 0.2),
+                                                  width: 1,
+                                                ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: Colors.black.withValues(alpha: 0.04),
+                                                    blurRadius: 6,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                                child: Theme(
+                                                  data: Theme.of(context).copyWith(
+                                                    iconTheme: IconThemeData(
+                                                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                                                    ),
+                                                    canvasColor: Theme.of(context).primaryColor,
+                                                    cardColor: Theme.of(context).primaryColor,
+                                                    popupMenuTheme: PopupMenuThemeData(
+                                                      color: Theme.of(context).primaryColor,
+                                                      textStyle: Theme.of(context).textTheme.bodyMedium,
+                                                      surfaceTintColor: Colors.transparent,
+                                                    ),
+                                                    dropdownMenuTheme: DropdownMenuThemeData(
+                                                      menuStyle: MenuStyle(
+                                                        backgroundColor:
+                                                            WidgetStatePropertyAll(Theme.of(context).primaryColor),
+                                                      ),
+                                                      textStyle: Theme.of(context).textTheme.bodyMedium,
+                                                    ),
+                                                  ),
+                                                  child: quill.QuillSimpleToolbar(
+                                                    controller: _quillController,
+                                                    config: const quill.QuillSimpleToolbarConfig(
+                                                      buttonOptions: quill.QuillSimpleToolbarButtonOptions(
+                                                        base: quill.QuillToolbarBaseButtonOptions(
+                                                          iconSize: 14,
+                                                        ),
+                                                      ),
+                                                      showFontFamily: false,
+                                                      showFontSize: false,
+                                                      showSearchButton: false,
+                                                      showSubscript: false,
+                                                      showSuperscript: false,
+                                                      showInlineCode: false,
+                                                      showCodeBlock: false,
+                                                      showDirection: false,
+                                                      showLineHeightButton: false,
+                                                      showAlignmentButtons: false,
+                                                      showIndent: false,
+                                                      showQuote: false,
+                                                      showLink: false,
+                                                      showDividers: false,
+                                                      showBackgroundColorButton: false,
+                                                      showClearFormat: true,
+                                                      showUndo: true,
+                                                      showRedo: true,
+                                                      showBoldButton: true,
+                                                      showItalicButton: true,
+                                                      showUnderLineButton: true,
+                                                      showStrikeThrough: true,
+                                                      showListNumbers: true,
+                                                      showListBullets: true,
+                                                      showListCheck: true,
+                                                      showHeaderStyle: true,
+                                                      showColorButton: true,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () {
+                                                _focusNode.requestFocus();
+                                              },
+                                              child: Container(
+                                                constraints: BoxConstraints(
+                                                  minHeight: MediaQuery.of(context).size.height * 0.5,
+                                                ),
+                                                width: double.infinity,
+                                                color: Colors.transparent,
+                                                child: quill.QuillEditor.basic(
+                                                  controller: _quillController,
+                                                  focusNode: _focusNode,
+                                                  config: const quill.QuillEditorConfig(
+                                                    scrollable: false,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
-                              // const Spacer(),
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                 children: [
                                   Expanded(
                                     child: ValueListenableBuilder(
                                       valueListenable: _imageFile,
                                       builder: (context, imageFile, _) {
-                                        return _imageFile.value == null ||
-                                                _imageFile.value?.path == null
+                                        return _imageFile.value == null || _imageFile.value?.path == null
                                             ? ValueListenableBuilder(
                                                 valueListenable: _imageUrl,
-                                                builder:
-                                                    (context, imageUrl, _) {
+                                                builder: (context, imageUrl, _) {
                                                   return _imageUrl.value != ""
                                                       ? Padding(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .fromLTRB(16,
-                                                                  16, 8, 16),
+                                                          padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
                                                           child: ClipRRect(
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        15),
+                                                            borderRadius: BorderRadius.circular(15),
                                                             child: Column(
                                                               children: [
                                                                 InkWell(
                                                                   onTap: () {
-                                                                    Utilities.openNamedActivity(
-                                                                        context,
-                                                                        Routes
-                                                                            .enlargeImage,
-                                                                        arguments:
-                                                                            ImageArgs(imageUrl: _imageUrl.value));
+                                                                    context.push(AppRoutes.enlargeImage,
+                                                                        extra: ImageArgs(imageUrl: _imageUrl.value));
                                                                   },
-                                                                  child:
-                                                                      Container(
+                                                                  child: Container(
                                                                     height: 140,
-                                                                    width: double
-                                                                        .maxFinite,
-                                                                    color: AppColors
-                                                                        .cWhite,
-                                                                    child:
-                                                                        CachedNetworkImage(
-                                                                      imageUrl:
-                                                                          _imageUrl
-                                                                              .value,
-                                                                      fit: BoxFit
-                                                                          .cover,
-                                                                      memCacheHeight:
-                                                                          450,
-                                                                      errorWidget: (context,
-                                                                              url,
-                                                                              error) =>
-                                                                          Icon(
-                                                                        Icons
-                                                                            .error,
-                                                                        color: Theme.of(context)
-                                                                            .colorScheme
-                                                                            .surface,
+                                                                    width: double.maxFinite,
+                                                                    color: Theme.of(context).colorScheme.surface,
+                                                                    child: CachedNetworkImage(
+                                                                      imageUrl: _imageUrl.value,
+                                                                      fit: BoxFit.cover,
+                                                                      memCacheHeight: 450,
+                                                                      errorWidget: (context, url, error) => Icon(
+                                                                        Icons.error,
+                                                                        color: Theme.of(context).colorScheme.surface,
                                                                       ),
                                                                     ),
                                                                   ),
                                                                 ),
                                                                 InkWell(
                                                                   onTap: () {
-                                                                    _imageFile
-                                                                            .value =
-                                                                        null;
-                                                                    if (_imageUrl
-                                                                            .value !=
-                                                                        "") {
-                                                                      _notesService
-                                                                          .deleteFile(
-                                                                              _imageUrl.value);
-                                                                      _imageUrl
-                                                                          .value = "";
+                                                                    _imageFile.value = null;
+                                                                    if (_imageUrl.value != "") {
+                                                                      _notesService.deleteFile(_imageUrl.value);
+                                                                      _imageUrl.value = "";
                                                                     }
                                                                   },
-                                                                  child:
-                                                                      Container(
+                                                                  child: Container(
                                                                     height: 42,
-                                                                    width: double
-                                                                        .maxFinite,
-                                                                    color: AppColors
-                                                                        .cRedAccent,
-                                                                    child:
-                                                                        const Center(
-                                                                      child:
-                                                                          Icon(
-                                                                        Icons
-                                                                            .close,
-                                                                        color: AppColors
-                                                                            .cWhite,
+                                                                    width: double.maxFinite,
+                                                                    color: Theme.of(context).colorScheme.error,
+                                                                    child: Center(
+                                                                      child: Icon(
+                                                                        Icons.close,
+                                                                        color: Theme.of(context).colorScheme.surface,
                                                                       ),
                                                                     ),
                                                                   ),
@@ -717,57 +971,42 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                                 },
                                               )
                                             : Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                        16, 16, 8, 16),
+                                                padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
                                                 child: ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(15),
+                                                  borderRadius: BorderRadius.circular(15),
                                                   child: Column(
                                                     children: [
                                                       Container(
                                                         height: 140,
                                                         width: double.maxFinite,
-                                                        color: AppColors.cWhite,
-                                                        child: Image.file(
-                                                            _imageFile.value!,
-                                                            fit: BoxFit.cover,
-                                                            cacheHeight: 500),
+                                                        color: Theme.of(context).colorScheme.surface,
+                                                        child: Image.file(_imageFile.value!,
+                                                            fit: BoxFit.cover, cacheHeight: 500),
                                                       ),
                                                       ValueListenableBuilder(
                                                         valueListenable: _task,
-                                                        builder:
-                                                            (context, task, _) {
+                                                        builder: (context, task, _) {
                                                           return task != null
-                                                              ? buildUploadStatus(
-                                                                  _task.value!)
+                                                              ? buildUploadStatus(_task.value!)
                                                               : const SizedBox();
                                                         },
                                                       ),
                                                       InkWell(
                                                         onTap: () {
-                                                          _imageFile.value =
-                                                              null;
-                                                          if (_imageUrl.value !=
-                                                              "") {
-                                                            _notesService
-                                                                .deleteFile(
-                                                                    _imageUrl
-                                                                        .value);
-                                                            _imageUrl.value =
-                                                                "";
+                                                          _imageFile.value = null;
+                                                          if (_imageUrl.value != "") {
+                                                            _notesService.deleteFile(_imageUrl.value);
+                                                            _imageUrl.value = "";
                                                           }
                                                         },
                                                         child: Container(
                                                           height: 42,
                                                           width: 200,
-                                                          color: AppColors
-                                                              .cRedAccent,
-                                                          child: const Center(
+                                                          color: Theme.of(context).colorScheme.error,
+                                                          child: Center(
                                                             child: Icon(
                                                               Icons.close,
-                                                              color: AppColors
-                                                                  .cWhite,
+                                                              color: Theme.of(context).colorScheme.surface,
                                                             ),
                                                           ),
                                                         ),
@@ -783,69 +1022,51 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                     child: ValueListenableBuilder(
                                       valueListenable: _file,
                                       builder: (context, fileUrl, _) {
-                                        return _file.value == null ||
-                                                _file.value?.path == null
+                                        return _file.value == null || _file.value?.path == null
                                             ? ValueListenableBuilder(
                                                 valueListenable: _fileUrl,
                                                 builder: (context, fileUrl, _) {
                                                   return _fileUrl.value != ""
                                                       ? Padding(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .fromLTRB(8,
-                                                                  16, 16, 16),
+                                                          padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
                                                           child: ClipRRect(
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        15),
+                                                            borderRadius: BorderRadius.circular(15),
                                                             child: Column(
                                                               children: [
                                                                 InkWell(
                                                                   onTap: () {
-                                                                    Utilities.openNamedActivity(
-                                                                        context,
-                                                                        Routes
-                                                                            .pdfView,
-                                                                        arguments: Args(
-                                                                            fileUrl:
-                                                                                _fileUrl.value,
+                                                                    context.push(AppRoutes.pdfView,
+                                                                        extra: Args(
+                                                                            fileUrl: _fileUrl.value,
                                                                             fileName: widget.note!.fileName ?? ""));
                                                                   },
-                                                                  child:
-                                                                      Container(
+                                                                  child: Container(
                                                                     height: 140,
-                                                                    width: double
-                                                                        .maxFinite,
-                                                                    color: AppColors
-                                                                        .cWhite,
-                                                                    child:
-                                                                        Center(
-                                                                      child:
-                                                                          Column(
-                                                                        mainAxisAlignment:
-                                                                            MainAxisAlignment.center,
+                                                                    width: double.maxFinite,
+                                                                    color: Theme.of(context).colorScheme.surface,
+                                                                    child: Center(
+                                                                      child: Column(
+                                                                        mainAxisAlignment: MainAxisAlignment.center,
                                                                         children: [
                                                                           Icon(
-                                                                              path.extension(widget.note!.fileName!) == ".pdf"
+                                                                              path.extension(widget.note!.fileName!) ==
+                                                                                      ".pdf"
                                                                                   ? Icons.picture_as_pdf
-                                                                                  : path.extension(widget.note!.fileName!) == ".pptx"
+                                                                                  : path.extension(
+                                                                                              widget.note!.fileName!) ==
+                                                                                          ".pptx"
                                                                                       ? Icons.present_to_all
                                                                                       : Icons.file_copy,
                                                                               size: 48,
-                                                                              color: AppColors.cDarkBlue),
-                                                                          const SizedBox(
-                                                                              height: 10),
+                                                                              color: Theme.of(context).iconTheme.color),
+                                                                          const SizedBox(height: 10),
                                                                           Text(
                                                                             "${widget.note?.fileName}",
-                                                                            textAlign:
-                                                                                TextAlign.center,
-                                                                            maxLines:
-                                                                                2,
+                                                                            textAlign: TextAlign.center,
+                                                                            maxLines: 2,
                                                                             style:
-                                                                                CustomTextStyle.smallText,
-                                                                            overflow:
-                                                                                TextOverflow.ellipsis,
+                                                                                Theme.of(context).textTheme.bodySmall,
+                                                                            overflow: TextOverflow.ellipsis,
                                                                           ),
                                                                         ],
                                                                       ),
@@ -854,34 +1075,21 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                                                 ),
                                                                 InkWell(
                                                                   onTap: () {
-                                                                    _file.value =
-                                                                        null;
-                                                                    if (_fileUrl
-                                                                            .value !=
-                                                                        "") {
-                                                                      _notesService
-                                                                          .deleteFile(
-                                                                              _fileUrl.value);
-                                                                      _fileUrl.value =
-                                                                          "";
-                                                                      _fileName
-                                                                          .value = "";
+                                                                    _file.value = null;
+                                                                    if (_fileUrl.value != "") {
+                                                                      _notesService.deleteFile(_fileUrl.value);
+                                                                      _fileUrl.value = "";
+                                                                      _fileName.value = "";
                                                                     }
                                                                   },
-                                                                  child:
-                                                                      Container(
+                                                                  child: Container(
                                                                     height: 42,
                                                                     width: 200,
-                                                                    color: AppColors
-                                                                        .cRedAccent,
-                                                                    child:
-                                                                        const Center(
-                                                                      child:
-                                                                          Icon(
-                                                                        Icons
-                                                                            .close,
-                                                                        color: AppColors
-                                                                            .cWhite,
+                                                                    color: Theme.of(context).colorScheme.error,
+                                                                    child: Center(
+                                                                      child: Icon(
+                                                                        Icons.close,
+                                                                        color: Theme.of(context).colorScheme.surface,
                                                                       ),
                                                                     ),
                                                                   ),
@@ -894,95 +1102,61 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                                 },
                                               )
                                             : Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                        8, 16, 16, 16),
+                                                padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
                                                 child: ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(15),
+                                                  borderRadius: BorderRadius.circular(15),
                                                   child: Column(
                                                     children: [
                                                       Container(
                                                         height: 140,
                                                         width: double.maxFinite,
-                                                        color: AppColors.cWhite,
+                                                        color: Theme.of(context).colorScheme.surface,
                                                         child: Column(
-                                                          mainAxisAlignment:
-                                                              MainAxisAlignment
-                                                                  .center,
+                                                          mainAxisAlignment: MainAxisAlignment.center,
                                                           children: [
                                                             Icon(
-                                                                path.extension(_file
-                                                                            .value!
-                                                                            .path) ==
-                                                                        ".pdf"
-                                                                    ? Icons
-                                                                        .picture_as_pdf
-                                                                    : path.extension(_file.value!.path) ==
-                                                                            ".pptx"
-                                                                        ? Icons
-                                                                            .present_to_all
-                                                                        : Icons
-                                                                            .file_copy,
+                                                                path.extension(_file.value!.path) == ".pdf"
+                                                                    ? Icons.picture_as_pdf
+                                                                    : path.extension(_file.value!.path) == ".pptx"
+                                                                        ? Icons.present_to_all
+                                                                        : Icons.file_copy,
                                                                 size: 48,
-                                                                color: AppColors
-                                                                    .cDarkBlue),
-                                                            const SizedBox(
-                                                                height: 10),
+                                                                color: Theme.of(context).iconTheme.color),
+                                                            const SizedBox(height: 10),
                                                             Text(
-                                                              _file.value!.path
-                                                                  .split("/")
-                                                                  .last,
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
+                                                              _file.value!.path.split("/").last,
+                                                              textAlign: TextAlign.center,
                                                               maxLines: 2,
-                                                              style:
-                                                                  CustomTextStyle
-                                                                      .smallText,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
+                                                              style: Theme.of(context).textTheme.bodySmall,
+                                                              overflow: TextOverflow.ellipsis,
                                                             )
                                                           ],
                                                         ),
                                                       ),
                                                       ValueListenableBuilder(
-                                                        valueListenable:
-                                                            _taskFile,
-                                                        builder:
-                                                            (context, task, _) {
+                                                        valueListenable: _taskFile,
+                                                        builder: (context, task, _) {
                                                           return task != null
-                                                              ? buildFileUploadStatus(
-                                                                  _taskFile
-                                                                      .value!)
+                                                              ? buildFileUploadStatus(_taskFile.value!)
                                                               : const SizedBox();
                                                         },
                                                       ),
                                                       InkWell(
                                                         onTap: () {
                                                           _file.value = null;
-                                                          if (_fileUrl.value !=
-                                                              "") {
-                                                            _notesService
-                                                                .deleteFile(
-                                                                    _fileUrl
-                                                                        .value);
+                                                          if (_fileUrl.value != "") {
+                                                            _notesService.deleteFile(_fileUrl.value);
                                                             _fileUrl.value = "";
-                                                            _fileName.value =
-                                                                "";
+                                                            _fileName.value = "";
                                                           }
                                                         },
                                                         child: Container(
                                                           height: 42,
                                                           width: 200,
-                                                          color: AppColors
-                                                              .cRedAccent,
-                                                          child: const Center(
-                                                            child: Icon(
-                                                                Icons.close,
-                                                                color: AppColors
-                                                                    .cWhite),
+                                                          color: Theme.of(context).colorScheme.error,
+                                                          child: Center(
+                                                            child: Icon(Icons.close,
+                                                                color: Theme.of(context).colorScheme.surface),
                                                           ),
                                                         ),
                                                       ),
@@ -996,8 +1170,7 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                                 ],
                               ),
                               Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 0, 16),
+                                padding: const EdgeInsets.fromLTRB(16, 0, 0, 16),
                                 child: SizedBox(
                                   height: 100.h,
                                   child: ColorSlider(
@@ -1017,7 +1190,7 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                   );
                 default:
                   return const Center(
-                    child: CircularProgressIndicator(),
+                    child: SimpleCircularLoader(),
                   );
               }
             },
@@ -1029,16 +1202,16 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
 
   void _downloadNoteAsPdf(BuildContext context) {
     final title = _titleController.text.trim();
-    final content = _textController.text.trim();
+    final content = _noteEditorCubit.getPlainText();
     final createdDate = _createdDate.value.isEmpty
         ? DateFormat.yMMMMd().format(DateTime.now())
         : DateFormat.yMMMMd().format(DateTime.parse(_createdDate.value));
 
     if (content.isEmpty && title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Cannot download empty note'),
-          backgroundColor: AppColors.cRed,
+        SnackBar(
+          content: const Text('Cannot download empty note'),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
@@ -1053,28 +1226,27 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
 
   Future uploadImage() async {
     if (_imageFile.value == null) return;
-    final fileName = basename(_imageFile.value!.path);
+    final fileName = path.basename(_imageFile.value!.path);
     _task.value = _notesService.uploadFile(fileName, _imageFile.value!);
 
     if (_task.value == null) return;
     final snapshot = await _task.value!.whenComplete(() {});
     final urlDownload = await snapshot.ref.getDownloadURL();
     _imageUrl.value = urlDownload;
-    _saveNoteIfTextNotEmpty();
+    await _saveNoteIfTextNotEmpty();
   }
 
   Future uploadFile() async {
     if (_file.value == null) return;
-    final fileName = basename(_file.value!.path);
-    _taskFile.value =
-        _notesService.uploadFile("$fileName${DateTime.now()}", _file.value!);
+    final fileName = path.basename(_file.value!.path);
+    _taskFile.value = _notesService.uploadFile("$fileName${DateTime.now()}", _file.value!);
 
     if (_taskFile.value == null) return;
     final snapshot = await _taskFile.value!.whenComplete(() {});
     final urlDownload = await snapshot.ref.getDownloadURL();
     _fileUrl.value = urlDownload;
     _fileName.value = _file.value!.path.split("/").last;
-    _saveNoteIfTextNotEmpty();
+    await _saveNoteIfTextNotEmpty();
   }
 
   Widget buildUploadStatus(UploadTask task) => StreamBuilder<TaskSnapshot>(
@@ -1090,13 +1262,13 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                     alignment: Alignment.topCenter,
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: AppColors.cLight,
-                      color: AppColors.cGreen,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context).colorScheme.primary,
                       minHeight: 10,
                     ),
                   );
           } else {
-            return Container(height: 10, width: 200, color: AppColors.cWhite);
+            return Container(height: 10, width: 200, color: Theme.of(context).colorScheme.surface);
           }
         },
       );
@@ -1114,13 +1286,13 @@ class CreateUpdateNoteViewState extends State<CreateUpdateNoteView> {
                     alignment: Alignment.topCenter,
                     child: LinearProgressIndicator(
                       value: progress,
-                      backgroundColor: AppColors.cLight,
-                      color: AppColors.cGreen,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(context).colorScheme.primary,
                       minHeight: 10,
                     ),
                   );
           } else {
-            return Container(height: 10, width: 200, color: AppColors.cWhite);
+            return Container(height: 10, width: 200, color: Theme.of(context).colorScheme.surface);
           }
         },
       );

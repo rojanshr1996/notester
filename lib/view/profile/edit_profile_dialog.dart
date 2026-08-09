@@ -1,7 +1,5 @@
 import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:notester/utils/app_colors.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/widgets/custom_text_enter_field.dart';
 
 class EditProfileDialog extends StatelessWidget {
@@ -12,13 +10,12 @@ class EditProfileDialog extends StatelessWidget {
   final VoidCallback? onUpdate;
 
   const EditProfileDialog(
-      {Key? key,
+      {super.key,
       this.nameController,
       this.phoneController,
       this.addressController,
       this.formKey,
-      this.onUpdate})
-      : super(key: key);
+      this.onUpdate});
 
   @override
   Widget build(BuildContext context) {
@@ -55,22 +52,25 @@ class EditProfileDialog extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium),
                         textInputType: TextInputType.text,
                         style: Theme.of(context).textTheme.bodyMedium,
-                        hintStyle: CustomTextStyle.hintTextLight,
+                        hintStyle: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: Theme.of(context).hintColor),
                         validator: (value) => validateField(
                             context: context, value: value!, fieldName: "Name"),
-                        focusedBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cBlueShade)),
+                        focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.primary)),
                         enabledBorder: const OutlineInputBorder(
                             borderSide: BorderSide.none),
                         disabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(0)),
-                        focusedErrorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
-                        errorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
+                        focusedErrorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
+                        errorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
                       ),
                     ],
                   ),
@@ -99,22 +99,25 @@ class EditProfileDialog extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium),
                         textInputType: TextInputType.phone,
                         style: Theme.of(context).textTheme.bodyMedium,
-                        hintStyle: CustomTextStyle.hintTextLight,
+                        hintStyle: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: Theme.of(context).hintColor),
                         validator: (value) => validateField(
                             context: context, value: value!, fieldName: "Name"),
-                        focusedBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cBlueShade)),
+                        focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.primary)),
                         enabledBorder: const OutlineInputBorder(
                             borderSide: BorderSide.none),
                         disabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(0)),
-                        focusedErrorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
-                        errorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
+                        focusedErrorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
+                        errorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
                       ),
                     ],
                   ),
@@ -143,24 +146,27 @@ class EditProfileDialog extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium),
                         textInputType: TextInputType.text,
                         style: Theme.of(context).textTheme.bodyMedium,
-                        hintStyle: CustomTextStyle.hintTextLight,
+                        hintStyle: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: Theme.of(context).hintColor),
                         validator: (value) => validateField(
                             context: context,
                             value: value!,
                             fieldName: "Address"),
-                        focusedBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cBlueShade)),
+                        focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.primary)),
                         enabledBorder: const OutlineInputBorder(
                             borderSide: BorderSide.none),
                         disabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(0)),
-                        focusedErrorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
-                        errorBorder: const OutlineInputBorder(
-                            borderSide:
-                                BorderSide(color: AppColors.cRedAccent)),
+                        focusedErrorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
+                        errorBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.error)),
                       ),
                     ],
                   ),

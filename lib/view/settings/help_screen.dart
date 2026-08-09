@@ -3,9 +3,7 @@ import 'dart:developer';
 import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_email_sender/flutter_email_sender.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/widgets/custom_text_enter_field.dart';
 
 class HelpScreen extends StatefulWidget {
@@ -62,7 +60,7 @@ class HelpScreenState extends State<HelpScreen> {
                                     .textTheme
                                     .bodyLarge
                                     ?.copyWith(
-                                        color: AppColors.cGrey,
+                                        color: Theme.of(context).hintColor,
                                         fontWeight: medium),
                                 textAlign: TextAlign.center,
                               ),
@@ -96,20 +94,30 @@ class HelpScreenState extends State<HelpScreen> {
                                           .bodyMedium),
                                   textInputType: TextInputType.emailAddress,
                                   style: Theme.of(context).textTheme.bodyMedium,
-                                  hintStyle: CustomTextStyle.hintTextLight,
-                                  focusedBorder: const OutlineInputBorder(
+                                  hintStyle: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(
+                                          color: Theme.of(context).hintColor),
+                                  focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: AppColors.cBlueShade)),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary)),
                                   enabledBorder: const OutlineInputBorder(
                                       borderSide: BorderSide.none),
                                   disabledBorder: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(0)),
-                                  focusedErrorBorder: const OutlineInputBorder(
+                                  focusedErrorBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: AppColors.cRedAccent)),
-                                  errorBorder: const OutlineInputBorder(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error)),
+                                  errorBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
-                                          color: AppColors.cRedAccent)),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error)),
                                 ),
                               ],
                             ),

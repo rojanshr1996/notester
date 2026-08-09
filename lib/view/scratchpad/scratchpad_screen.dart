@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:intl/intl.dart';
-import 'package:notester/provider/dark_theme_provider.dart';
-import 'package:notester/utils/app_colors.dart';
+import 'package:notester/presentation/cubits/theme/theme_cubit.dart';
 import 'package:notester/view/notes/color_slider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:provider/provider.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:scribble/scribble.dart';
+import 'package:notester/widgets/simple_circular_loader.dart';
 
 class ScratchpadScreen extends StatefulWidget {
   const ScratchpadScreen({super.key});
@@ -29,9 +29,8 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
   @override
   void initState() {
     super.initState();
-    final themeChange = Provider.of<DarkThemeProvider>(context, listen: false);
-    final isDarkMode = themeChange.darkTheme;
-    final defaultColor = isDarkMode ? AppColors.cWhite : AppColors.cBlack;
+    final isDarkMode = context.read<ThemeCubit>().state.isDarkTheme;
+    final defaultColor = isDarkMode ? Colors.white : Colors.black;
 
     selectedColorNotifier = ValueNotifier<Color>(defaultColor);
     strokeWidthNotifier = ValueNotifier<double>(2.0);
@@ -80,11 +79,11 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
             SnackBar(
               content: const Text(
                   'Storage permission is required. Please enable it in settings.'),
-              backgroundColor: Colors.orange,
+              backgroundColor: Theme.of(context).colorScheme.error,
               action: SnackBarAction(
                 label: 'Settings',
                 onPressed: () => openAppSettings(),
-                textColor: AppColors.cWhite,
+                textColor: Theme.of(context).colorScheme.onPrimary,
               ),
             ),
           );
@@ -100,9 +99,9 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
       if (imageBytes == null) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to capture screenshot'),
-              backgroundColor: Colors.red,
+            SnackBar(
+              content: const Text('Failed to capture screenshot'),
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -126,15 +125,15 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Saved to gallery: $fileName.png'),
-              backgroundColor: AppColors.cGreen,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               duration: const Duration(seconds: 3),
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to save image'),
-              backgroundColor: Colors.red,
+            SnackBar(
+              content: const Text('Failed to save image'),
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -144,7 +143,7 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error saving image: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -157,11 +156,7 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeChange = Provider.of<DarkThemeProvider>(context);
-    final isDarkMode = themeChange.darkTheme;
-
-    // Set default colors based on theme
-    final backgroundColor = isDarkMode ? AppColors.cBlack : AppColors.cWhite;
+    final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -176,15 +171,7 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
             builder: (context, isSaving, _) {
               return IconButton(
                 icon: isSaving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(AppColors.cWhite),
-                        ),
-                      )
+                    ? const SimpleCircularLoader(buttonSize: 20)
                     : const Icon(Icons.save),
                 tooltip: 'Save to Gallery',
                 onPressed: isSaving ? null : _saveToGallery,

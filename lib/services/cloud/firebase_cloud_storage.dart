@@ -32,6 +32,8 @@ class FirebaseCloudStorage {
       fileFieldname: '',
       favouriteFieldName: '',
       reminderFieldName: '',
+      tagsFieldName: [],
+      folderIdFieldName: null,
     });
 
     final fetchedNote = await document.get();
@@ -46,6 +48,8 @@ class FirebaseCloudStorage {
       fileName: "",
       favourite: false,
       reminder: "",
+      tags: const [],
+      folderId: null,
     );
   }
 
@@ -139,9 +143,12 @@ class FirebaseCloudStorage {
     String fileName = "",
     bool favourite = false,
     String reminder = "",
+    int? reminderTimestamp,
+    List<String>? tags,
+    String? folderId,
   }) async {
     try {
-      await notes.doc(documentId).update({
+      final Map<String, dynamic> updates = {
         textFieldname: text,
         titleFieldname: title,
         colorFieldname: color,
@@ -151,7 +158,12 @@ class FirebaseCloudStorage {
         fileFieldname: fileName,
         favouriteFieldName: favourite,
         reminderFieldName: reminder,
-      });
+      };
+      if (reminderTimestamp != null) updates['reminder_timestamp'] = reminderTimestamp;
+      if (tags != null) updates[tagsFieldName] = tags;
+      if (folderId != null) updates[folderIdFieldName] = folderId;
+
+      await notes.doc(documentId).update(updates);
     } catch (e) {
       throw CouldNotGetUpdateNoteException();
     }
@@ -336,14 +348,19 @@ class FirebaseCloudStorage {
     required List<ChecklistItem> items,
     String createdDate = "",
     bool favourite = false,
+    String reminder = "",
+    int? reminderTimestamp,
   }) async {
     try {
-      await checklists.doc(documentId).update({
+      final Map<String, dynamic> updates = {
         checklistTitleFieldName: title,
         checklistItemsFieldName: items.map((item) => item.toMap()).toList(),
         createdDateFieldName: createdDate,
         favouriteFieldName: favourite,
-      });
+        reminderFieldName: reminder,
+      };
+      if (reminderTimestamp != null) updates['reminder_timestamp'] = reminderTimestamp;
+      await checklists.doc(documentId).update(updates);
     } catch (e) {
       throw CouldNotGetUpdateNoteException();
     }

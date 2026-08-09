@@ -1,5 +1,4 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/widgets/simple_circular_loader.dart';
 import 'package:flutter/material.dart';
 
@@ -12,14 +11,13 @@ class SettingsUserHeader extends StatelessWidget {
   final VoidCallback? onImageTap;
 
   const SettingsUserHeader(
-      {Key? key,
+      {super.key,
       this.size = 70.0,
       this.onPressed,
       this.profilePic = "",
       this.userName = "",
       this.onSettingsTap,
-      this.onImageTap})
-      : super(key: key);
+      this.onImageTap});
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +39,7 @@ class SettingsUserHeader extends StatelessWidget {
                   width: size,
                   decoration: BoxDecoration(
                       border: Border.all(color: Theme.of(context).primaryColor),
-                      color: AppColors.cDarkBlueAccent,
+                      color: Theme.of(context).colorScheme.primary,
                       shape: BoxShape.circle),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(100),
@@ -52,9 +50,8 @@ class SettingsUserHeader extends StatelessWidget {
                       placeholder: (context, url) => Center(
                           child: SimpleCircularLoader(
                               color: Theme.of(context).colorScheme.outline)),
-                      errorWidget: (context, url, error) => const Icon(
-                          Icons.image,
-                          color: AppColors.cLight,
+                      errorWidget: (context, url, error) => Icon(Icons.image,
+                          color: Theme.of(context).colorScheme.onPrimary,
                           size: 36),
                     ),
                   ),

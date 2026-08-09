@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:notester/utils/app_colors.dart';
 
 class SliverHeaderText extends StatelessWidget {
   final double maxHeight;
@@ -9,13 +8,13 @@ class SliverHeaderText extends StatelessWidget {
   final bool onlyShowFavorite;
 
   const SliverHeaderText({
-    Key? key,
+    super.key,
     required this.maxHeight,
     required this.minHeight,
     this.notesLength = 0,
     this.imagePath = "",
     required this.onlyShowFavorite,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +32,7 @@ class SliverHeaderText extends StatelessWidget {
                     imagePath,
                     fit: BoxFit.cover,
                   ),
-            _buildTitle(animation),
+            _buildTitle(context, animation),
           ],
         );
       },
@@ -41,8 +40,7 @@ class SliverHeaderText extends StatelessWidget {
   }
 
   double _calculateExpandRatio(BoxConstraints constraints) {
-    var expandRatio =
-        (constraints.maxHeight - minHeight) / (maxHeight - minHeight);
+    var expandRatio = (constraints.maxHeight - minHeight) / (maxHeight - minHeight);
 
     if (expandRatio > 1.0) expandRatio = 1.0;
     if (expandRatio < 0.0) expandRatio = 0.0;
@@ -50,11 +48,9 @@ class SliverHeaderText extends StatelessWidget {
     return expandRatio;
   }
 
-  Align _buildTitle(Animation<double> animation) {
+  Align _buildTitle(BuildContext context, Animation<double> animation) {
     return Align(
-      alignment: AlignmentTween(
-              begin: Alignment.bottomCenter, end: Alignment.bottomLeft)
-          .evaluate(animation),
+      alignment: AlignmentTween(begin: Alignment.bottomCenter, end: Alignment.bottomLeft).evaluate(animation),
       child: Container(
         margin: const EdgeInsets.only(bottom: 15, left: 20, right: 20),
         child: Column(
@@ -64,21 +60,21 @@ class SliverHeaderText extends StatelessWidget {
             Text(
               onlyShowFavorite ? 'Favourites' : "All Notes",
               style: TextStyle(
-                  fontSize:
-                      Tween<double>(begin: 18, end: 32).evaluate(animation),
-                  color: AppColors.cWhite,
+                  fontSize: Tween<double>(begin: 18, end: 32).evaluate(animation),
+                  color:
+                      imagePath == "" ? Theme.of(context).colorScheme.surface : Theme.of(context).colorScheme.onPrimary,
                   fontWeight: FontWeight.w600),
             ),
             notesLength == 0
                 ? const SizedBox()
                 : Text(
-                    notesLength == 1
-                        ? "$notesLength note"
-                        : "$notesLength notes",
+                    notesLength == 1 ? "$notesLength note" : "$notesLength notes",
                     style: TextStyle(
-                      fontSize:
-                          Tween<double>(begin: 0, end: 14).evaluate(animation),
-                      color: AppColors.cLightShade,
+                      fontSize: Tween<double>(begin: 0, end: 14).evaluate(animation),
+                      color: (imagePath == ""
+                              ? Theme.of(context).colorScheme.surface
+                              : Theme.of(context).colorScheme.onPrimary)
+                          .withValues(alpha: 0.8),
                     ),
                   ),
           ],

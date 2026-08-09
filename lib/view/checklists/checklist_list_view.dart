@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:notester/services/cloud/cloud_checklist.dart';
-import 'package:notester/utils/app_colors.dart';
 
 typedef ChecklistCallback = void Function(CloudChecklist checklist);
 
@@ -88,9 +87,7 @@ class ChecklistListView extends StatelessWidget {
                                                 ? Icons.check_box
                                                 : Icons.check_box_outline_blank,
                                             size: 16,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .surface,
+                                            color: Theme.of(context).iconTheme.color,
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
@@ -135,11 +132,9 @@ class ChecklistListView extends StatelessWidget {
                                     ? completedCount / totalCount
                                     : 0,
                                 backgroundColor:
-                                    Theme.of(context).colorScheme.onPrimary,
+                                    Theme.of(context).hintColor.withValues(alpha: 0.2),
                                 valueColor: AlwaysStoppedAnimation<Color>(
-                                  completedCount == totalCount && totalCount > 0
-                                      ? AppColors.cGreen
-                                      : Theme.of(context).colorScheme.surface,
+                                  Theme.of(context).colorScheme.primary,
                                 ),
                                 borderRadius: BorderRadius.circular(4),
                                 minHeight: 4,
@@ -157,10 +152,18 @@ class ChecklistListView extends StatelessWidget {
                                   ),
                             ),
                             const Spacer(),
+                            if (checklist.reminder != null && checklist.reminder!.isNotEmpty) ...[
+                              Icon(
+                                Icons.alarm,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
                             if (checklist.favourite == true)
                               Icon(
                                 Icons.star,
-                                color: Theme.of(context).indicatorColor,
+                                color: Theme.of(context).colorScheme.secondary,
                                 size: 20,
                               ),
                           ],

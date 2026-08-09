@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:go_router/go_router.dart';
 
 class Utils {
   Utils._();
@@ -91,12 +92,12 @@ class Utils {
             actions: [
               TextButton(
                   onPressed: () {
-                    Utilities.closeActivity(context);
+                    context.pop();
                   },
                   child: const Text("No")),
               TextButton(
                   onPressed: () {
-                    Utilities.closeActivity(context);
+                    context.pop();
                   },
                   child: const Text("Yes")),
             ],

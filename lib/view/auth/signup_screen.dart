@@ -2,19 +2,18 @@ import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:notester/bloc/authBloc/auth_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_event.dart';
-import 'package:notester/bloc/authBloc/auth_state.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+
+import 'package:notester/presentation/cubits/auth/auth_state.dart';
 import 'package:notester/helpers/loading/loading_screen.dart';
 import 'package:notester/services/auth_exceptions.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/utils/dialogs/error_dialog.dart';
-import 'package:notester/view/route/routes.dart';
 import 'package:notester/widgets/custom_text_enter_field.dart';
 import 'package:notester/widgets/logo_widget.dart';
 import 'package:notester/widgets/safe_area_header.dart';
+import 'package:go_router/go_router.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -60,7 +59,7 @@ class _SignupScreenState extends State<SignupScreen> {
       child: RemoveFocus(
         child: Scaffold(
           backgroundColor: Theme.of(context).primaryColor,
-          body: BlocConsumer<AuthBloc, AuthState>(
+          body: BlocConsumer<AuthCubit, AuthState>(
             listener: (context, state) async {
               if (state.isLoading) {
                 LoadingScreen().show(
@@ -81,11 +80,16 @@ class _SignupScreenState extends State<SignupScreen> {
 
               if (state is AuthStateLoggedIn) {
                 if (!context.mounted) return;
-                Utilities.removeNamedStackActivity(context, Routes.notes);
+                context.go(AppRoutes.notes);
+              } else if (state is AuthStateNeedsVerification) {
+                if (!context.mounted) return;
+                context.pushReplacement(AppRoutes.verifyEmail);
               }
             },
             builder: (context, state) {
-              if (state is AuthStateLoggedOut) {
+              if (state is AuthStateLoggedOut ||
+                  state is AuthStateRegistering ||
+                  state is AuthStateNeedsVerification) {
                 // Displaying the sign up form if the user is not authenticated
 
                 return SizedBox(
@@ -143,8 +147,12 @@ class _SignupScreenState extends State<SignupScreen> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium,
-                                        hintStyle:
-                                            CustomTextStyle.hintTextLight,
+                                        hintStyle: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .hintColor),
                                         validator: (value) => validateField(
                                             context: context,
                                             value: value!,
@@ -171,8 +179,12 @@ class _SignupScreenState extends State<SignupScreen> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium,
-                                        hintStyle:
-                                            CustomTextStyle.hintTextLight,
+                                        hintStyle: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .hintColor),
                                         validator: (value) => validateEmail(
                                             context: context, value: value!),
                                       ),
@@ -193,8 +205,12 @@ class _SignupScreenState extends State<SignupScreen> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium,
-                                        hintStyle:
-                                            CustomTextStyle.hintTextLight,
+                                        hintStyle: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .hintColor),
                                         fillColor: Theme.of(context)
                                             .scaffoldBackgroundColor,
                                         filled: true,
@@ -204,8 +220,10 @@ class _SignupScreenState extends State<SignupScreen> {
                                             fieldName: "Phone",
                                             maxCharacter: 10,
                                             minCharacter: 7),
-                                        suffixIcon: const Icon(Icons.phone,
-                                            color: AppColors.cDarkBlue),
+                                        suffixIcon: Icon(Icons.phone,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
                                       ),
                                     ),
                                     const SizedBox(height: 12),
@@ -232,8 +250,12 @@ class _SignupScreenState extends State<SignupScreen> {
                                               textInputType:
                                                   TextInputType.visiblePassword,
                                               obscureText: _obscureText.value,
-                                              hintStyle:
-                                                  CustomTextStyle.hintTextLight,
+                                              hintStyle: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                      color: Theme.of(context)
+                                                          .hintColor),
                                               fillColor: Theme.of(context)
                                                   .scaffoldBackgroundColor,
                                               filled: true,
@@ -247,15 +269,19 @@ class _SignupScreenState extends State<SignupScreen> {
                                                   : IconButton(
                                                       onPressed: toggle,
                                                       icon: _obscureText.value
-                                                          ? const Icon(
+                                                          ? Icon(
                                                               Icons.visibility,
-                                                              color: AppColors
-                                                                  .cDarkBlue)
-                                                          : const Icon(
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary)
+                                                          : Icon(
                                                               Icons
                                                                   .visibility_off,
-                                                              color: AppColors
-                                                                  .cDarkBlue),
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary),
                                                     ),
                                             ),
                                           ),
@@ -290,8 +316,11 @@ class _SignupScreenState extends State<SignupScreen> {
                                   alignment: Alignment.center,
                                   child: TextButton(
                                     onPressed: () {
-                                      Utilities.closeActivity(context);
-                                      // context.read<AuthBloc>().add(const AuthEventLogout());
+                                      if (context.canPop()) {
+                                        context.pop();
+                                      } else {
+                                        context.go(AppRoutes.login);
+                                      }
                                     },
                                     child: Text(
                                       "Already registered? Sign In",
@@ -327,13 +356,11 @@ class _SignupScreenState extends State<SignupScreen> {
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
 
-      BlocProvider.of<AuthBloc>(context).add(
-        AuthEventSignUp(
-          _nameController.text,
-          _emailController.text,
-          _passwordController.text,
-          _phoneController.text,
-        ),
+      BlocProvider.of<AuthCubit>(context).signUp(
+        fullName: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+        phone: _phoneController.text,
       );
     }
   }

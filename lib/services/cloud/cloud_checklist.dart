@@ -10,6 +10,8 @@ class CloudChecklist {
   final List<ChecklistItem> items;
   final String? createdDate;
   final bool? favourite;
+  final String? reminder;
+  final int? reminderTimestamp;
 
   const CloudChecklist({
     required this.documentId,
@@ -18,6 +20,8 @@ class CloudChecklist {
     required this.items,
     this.createdDate,
     this.favourite,
+    this.reminder,
+    this.reminderTimestamp,
   });
 
   CloudChecklist.fromSnapshot(
@@ -29,7 +33,9 @@ class CloudChecklist {
         createdDate = snapshot.data()[createdDateFieldName] as String,
         favourite = snapshot.data()[favouriteFieldName] == ""
             ? false
-            : snapshot.data()[favouriteFieldName] as bool?;
+            : snapshot.data()[favouriteFieldName] as bool?,
+        reminder = snapshot.data()[reminderFieldName] as String?,
+        reminderTimestamp = snapshot.data()['reminder_timestamp'] as int?;
 }
 
 List<ChecklistItem> _parseItems(dynamic itemsData) {
