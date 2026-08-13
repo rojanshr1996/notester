@@ -41,8 +41,7 @@ class NotesterRemoteConfigService {
   }
 
   // Helper methods to simplify using the values in other parts of the code
-  String getIsAppUnderMaintenance() =>
-      remoteConfig.getString('isAppUnderMaintenance');
+  String getIsAppUnderMaintenance() => remoteConfig.getString('isAppUnderMaintenance');
 
   MinAppVersionResponseModel getAppMinimumVersion() {
     final appMinVersion = remoteConfig.getString('appMinimumVersion');
