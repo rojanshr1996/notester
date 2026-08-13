@@ -5,17 +5,17 @@ class NoDataWidget extends StatelessWidget {
   final TextStyle? textStyle;
 
   const NoDataWidget({
-    Key? key,
+    super.key,
     required this.title,
     this.textStyle,
-  }) : super(key: key);
+  });
   @override
   Widget build(BuildContext context) {
     final style = textStyle ??
         TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.surface);
+            color: Theme.of(context).colorScheme.onSurface);
     return Center(
       child: Text(
         title,
@@ -31,17 +31,17 @@ class RefreshNoData extends StatelessWidget {
   final TextStyle? textStyle;
 
   const RefreshNoData({
-    Key? key,
+    super.key,
     required this.title,
     this.textStyle,
-  }) : super(key: key);
+  });
   @override
   Widget build(BuildContext context) {
     final style = textStyle ??
         TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).primaryColor);
+            color: Theme.of(context).colorScheme.onSurface);
     return Stack(
       children: [
         ListView(),

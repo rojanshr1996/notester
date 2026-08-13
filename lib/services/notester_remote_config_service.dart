@@ -13,10 +13,15 @@ class NotesterRemoteConfigService {
 
     try {
       const minAppVersion = MinAppVersionResponseModel(
-          iosRecommendedMinVersion: '1.1.0+1',
-          iosRequiredMinVersion: '1.1.0+1',
-          androidRecommendedMinVersion: '1.1.0+12',
-          androidRequiredMinVersion: '1.1.0+12');
+          iosRecommendedMinVersion: '3.0.0+1',
+          iosRequiredMinVersion: '3.0.0+1',
+          androidRecommendedMinVersion: '3.0.0+1',
+          androidRequiredMinVersion: '3.0.0+1');
+
+      await remoteConfig.setConfigSettings(RemoteConfigSettings(
+        fetchTimeout: const Duration(seconds: 10),
+        minimumFetchInterval: Duration.zero,
+      ));
 
       await remoteConfig.setDefaults({
         'isAppUnderMaintenance': false,
@@ -36,8 +41,7 @@ class NotesterRemoteConfigService {
   }
 
   // Helper methods to simplify using the values in other parts of the code
-  String getIsAppUnderMaintenance() =>
-      remoteConfig.getString('isAppUnderMaintenance');
+  String getIsAppUnderMaintenance() => remoteConfig.getString('isAppUnderMaintenance');
 
   MinAppVersionResponseModel getAppMinimumVersion() {
     final appMinVersion = remoteConfig.getString('appMinimumVersion');

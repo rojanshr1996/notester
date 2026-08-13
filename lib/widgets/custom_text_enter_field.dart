@@ -1,8 +1,5 @@
 import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:notester/provider/dark_theme_provider.dart';
-import 'package:notester/utils/app_colors.dart';
-import 'package:provider/provider.dart';
 
 class CustomTextEnterField extends StatelessWidget {
   final TextEditingController? textEditingController;
@@ -69,8 +66,6 @@ class CustomTextEnterField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = context.watch<DarkThemeProvider>();
-
     return TextFormField(
       enabled: enabled,
       maxLength: maxLength,
@@ -100,25 +95,26 @@ class CustomTextEnterField extends StatelessWidget {
         errorStyle: errorStyle,
         focusedBorder: focusedBorder ??
             OutlineInputBorder(
-                borderSide: const BorderSide(color: AppColors.cBlueShade),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.primary),
                 borderRadius: BorderRadius.circular(10)),
         enabledBorder: enabledBorder ??
             OutlineInputBorder(
-                borderSide: BorderSide(
-                    color: themeProvider.darkTheme
-                        ? AppColors.transparent
-                        : AppColors.cFadedBlue),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.outline),
                 borderRadius: BorderRadius.circular(10)),
         disabledBorder: disabledBorder ??
             OutlineInputBorder(borderRadius: BorderRadius.circular(0)),
         focusedErrorBorder: focusedErrorBorder ??
             OutlineInputBorder(
-                borderSide: const BorderSide(color: AppColors.cRed),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.error),
                 borderRadius: BorderRadius.circular(10)),
         errorMaxLines: 2,
         errorBorder: errorBorder ??
             OutlineInputBorder(
-                borderSide: const BorderSide(color: AppColors.cRed),
+                borderSide:
+                    BorderSide(color: Theme.of(context).colorScheme.error),
                 borderRadius: BorderRadius.circular(10)),
         hintStyle: hintStyle,
       ),

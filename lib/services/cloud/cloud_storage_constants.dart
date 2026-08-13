@@ -8,6 +8,8 @@ const fileUrlFieldname = "file_url";
 const fileFieldname = "file_name";
 const favouriteFieldName = "favourite";
 const reminderFieldName = "reminder";
+const tagsFieldName = "tags";
+const folderIdFieldName = "folder_id";
 
 // User field names
 const fullNameFieldName = "name";

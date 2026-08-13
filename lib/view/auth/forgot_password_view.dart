@@ -1,18 +1,18 @@
 import 'package:custom_widgets/custom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_event.dart';
-import 'package:notester/bloc/authBloc/auth_state.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+
+import 'package:notester/presentation/cubits/auth/auth_state.dart';
 import 'package:notester/helpers/loading/loading_screen.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/utils/custom_text_style.dart';
 import 'package:notester/utils/dialogs/error_dialog.dart';
 import 'package:notester/utils/dialogs/password_reset_email_sent_dialog.dart';
-import 'package:notester/view/route/routes.dart';
 import 'package:notester/widgets/custom_text_enter_field.dart';
 import 'package:notester/widgets/logo_widget.dart';
 import 'package:notester/widgets/safe_area_header.dart';
+import 'package:go_router/go_router.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 
 class ForgotPasswordView extends StatefulWidget {
   const ForgotPasswordView({super.key});
@@ -41,16 +41,17 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        Utilities.removeNamedStackActivity(context, Routes.login);
-        return true;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        context.go(AppRoutes.login);
       },
       child: SafeAreaHeader(
         child: RemoveFocus(
           child: Scaffold(
             backgroundColor: Theme.of(context).primaryColor,
-            body: BlocConsumer<AuthBloc, AuthState>(
+            body: BlocConsumer<AuthCubit, AuthState>(
               listener: (context, state) async {
                 if (state.isLoading) {
                   LoadingScreen().show(
@@ -63,7 +64,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                   if (state.hasSentEmail) {
                     showPasswordResetDialog(context).then((value) {
                       _emailController.clear();
-                      Utilities.removeNamedStackActivity(context, Routes.login);
+                      context.go(AppRoutes.login);
                     });
                   }
                   if (state.exception != null) {
@@ -160,8 +161,12 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodyMedium,
-                                            hintStyle:
-                                                CustomTextStyle.hintTextLight,
+                                            hintStyle: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                    color: Theme.of(context)
+                                                        .hintColor),
                                             validator: (value) => validateEmail(
                                                 context: context,
                                                 value: value!),
@@ -194,10 +199,9 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                                   alignment: Alignment.center,
                                   child: TextButton(
                                     onPressed: () {
-                                      // Utilities.closeActivity(context);
+                                      // context.pop();
 
-                                      Utilities.removeNamedStackActivity(
-                                          context, Routes.login);
+                                      context.go(AppRoutes.login);
                                     },
                                     child: Text(
                                       "Go Back",
@@ -207,7 +211,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                                           ?.copyWith(
                                               color: Theme.of(context)
                                                   .colorScheme
-                                                  .surface,
+                                                  .onSurface,
                                               fontWeight: semibold),
                                     ),
                                   ),
@@ -231,8 +235,8 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
   void _sendResetLink(context) {
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
-      BlocProvider.of<AuthBloc>(context)
-          .add(AuthEventForgotPassword(email: _emailController.text));
+      BlocProvider.of<AuthCubit>(context)
+          .sendPasswordReset(email: _emailController.text);
       // showPasswordResetDialog(context);
     }
   }

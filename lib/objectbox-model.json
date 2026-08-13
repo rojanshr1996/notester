@@ -1,0 +1,269 @@
+{
+  "_note1": "KEEP THIS FILE! Check it into a version control system (VCS) like git.",
+  "_note2": "ObjectBox manages crucial IDs for your object model. See docs for details.",
+  "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
+  "entities": [
+    {
+      "id": "1:8447032964167298580",
+      "lastPropertyId": "12:624728837997333975",
+      "name": "LocalChecklist",
+      "properties": [
+        {
+          "id": "1:5804461488915125097",
+          "name": "obId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:4390302490282315752",
+          "name": "firebaseId",
+          "indexId": "1:6440986681347518347",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:3529275448415798635",
+          "name": "ownerUserId",
+          "type": 9
+        },
+        {
+          "id": "4:7292052163412123166",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "5:5170168817575207647",
+          "name": "createdDate",
+          "type": 9
+        },
+        {
+          "id": "6:2126929152288658260",
+          "name": "favourite",
+          "type": 1
+        },
+        {
+          "id": "7:5553255361062253722",
+          "name": "itemsJson",
+          "type": 9
+        },
+        {
+          "id": "8:196131618879526528",
+          "name": "isSynced",
+          "type": 1
+        },
+        {
+          "id": "9:4708936082118338917",
+          "name": "reminderTimestamp",
+          "type": 6
+        },
+        {
+          "id": "10:8011799393675880243",
+          "name": "reminder",
+          "type": 9
+        },
+        {
+          "id": "11:1497275134924657501",
+          "name": "ownerUid",
+          "type": 9
+        },
+        {
+          "id": "12:624728837997333975",
+          "name": "sharedWith",
+          "type": 30
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "2:2785281893299830721",
+      "lastPropertyId": "17:5787171684651218374",
+      "name": "LocalNote",
+      "properties": [
+        {
+          "id": "1:2366183671714227312",
+          "name": "obId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1907085482613868965",
+          "name": "firebaseId",
+          "indexId": "2:1556319035398692595",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:4659595673723705975",
+          "name": "ownerUserId",
+          "type": 9
+        },
+        {
+          "id": "4:6679230958579243038",
+          "name": "title",
+          "type": 9
+        },
+        {
+          "id": "5:6677626227741487046",
+          "name": "text",
+          "type": 9
+        },
+        {
+          "id": "6:5405164793987096393",
+          "name": "color",
+          "type": 9
+        },
+        {
+          "id": "7:2279476039922866312",
+          "name": "imageUrl",
+          "type": 9
+        },
+        {
+          "id": "8:81758479483402386",
+          "name": "fileUrl",
+          "type": 9
+        },
+        {
+          "id": "9:8145940025716516605",
+          "name": "createdDate",
+          "type": 9
+        },
+        {
+          "id": "10:634255286958151981",
+          "name": "fileName",
+          "type": 9
+        },
+        {
+          "id": "11:5972126794173968653",
+          "name": "favourite",
+          "type": 1
+        },
+        {
+          "id": "12:419754797120243968",
+          "name": "reminder",
+          "type": 9
+        },
+        {
+          "id": "13:6291542845762425801",
+          "name": "isSynced",
+          "type": 1
+        },
+        {
+          "id": "14:3803506376798893761",
+          "name": "tags",
+          "type": 30
+        },
+        {
+          "id": "15:8373717616152109458",
+          "name": "folderId",
+          "type": 9
+        },
+        {
+          "id": "16:5656441081658384886",
+          "name": "reminderTimestamp",
+          "type": 6
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "3:6520138414163910770",
+      "lastPropertyId": "7:2020976732305672119",
+      "name": "LocalFolder",
+      "properties": [
+        {
+          "id": "1:8622625324607461741",
+          "name": "obId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:71499226268038247",
+          "name": "firebaseId",
+          "indexId": "3:7261121157557588194",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:9214737635066427615",
+          "name": "ownerUserId",
+          "type": 9
+        },
+        {
+          "id": "4:3599428694053708028",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "5:4235590931893823315",
+          "name": "color",
+          "type": 9
+        },
+        {
+          "id": "6:3509803983107823102",
+          "name": "createdAt",
+          "type": 9
+        },
+        {
+          "id": "7:2020976732305672119",
+          "name": "isSynced",
+          "type": 1
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "4:6380939054886371743",
+      "lastPropertyId": "6:8473021656366278416",
+      "name": "LocalTag",
+      "properties": [
+        {
+          "id": "1:3190453527937278208",
+          "name": "obId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6222561683818829791",
+          "name": "firebaseId",
+          "indexId": "4:530685717492992185",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:5782744088837600270",
+          "name": "ownerUserId",
+          "type": 9
+        },
+        {
+          "id": "4:100362764998231573",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "5:1898780606343582767",
+          "name": "color",
+          "type": 9
+        },
+        {
+          "id": "6:8473021656366278416",
+          "name": "isSynced",
+          "type": 1
+        }
+      ],
+      "relations": []
+    }
+  ],
+  "lastEntityId": "4:6380939054886371743",
+  "lastIndexId": "4:530685717492992185",
+  "lastRelationId": "0:0",
+  "lastSequenceId": "0:0",
+  "modelVersion": 5,
+  "modelVersionParserMinimum": 5,
+  "retiredEntityUids": [],
+  "retiredIndexUids": [],
+  "retiredPropertyUids": [
+    5787171684651218374
+  ],
+  "retiredRelationUids": [],
+  "version": 1
+}

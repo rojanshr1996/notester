@@ -31,7 +31,7 @@ class PdfDownloadService {
               // Title
               pw.Text(
                 title.isEmpty ? 'Untitled Note' : title,
-                style: pw.TextStyle(
+                style: const pw.TextStyle(
                   fontSize: 24,
                   fontWeight: pw.FontWeight.bold,
                 ),

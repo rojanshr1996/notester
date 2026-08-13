@@ -9,12 +9,12 @@ class DefaultLoadingScreen extends StatelessWidget {
   final List<Widget>? actions;
 
   const DefaultLoadingScreen({
-    Key? key,
+    super.key,
     required this.maxHeight,
     required this.minHeight,
     this.fromPosts = false,
     this.actions,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

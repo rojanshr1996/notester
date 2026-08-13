@@ -1,6 +1,8 @@
 # Notester 📝
 
-A comprehensive note-taking and productivity application built with Flutter, featuring cloud synchronization, multimedia support, and advanced organizational tools.
+**Notester** is a comprehensive, feature-rich note-taking and productivity application built with Flutter. Designed for seamless daily use, it offers a robust set of tools including rich-text notes, interactive checklists, and a digital scratchpad for sketching ideas.
+
+Built with a focus on reliability and user experience, Notester implements a robust offline-first architecture (powered by ObjectBox), ensuring your ideas are captured instantly even without an internet connection. Real-time Firebase cloud synchronization works in the background to keep your data securely backed up and accessible across all your devices. Whether you're drafting detailed documents, managing daily tasks, or brainstorming visually, Notester provides a unified, highly-responsive, and cross-platform workspace.
 
 ## 🚀 Features
 
