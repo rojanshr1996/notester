@@ -280,30 +280,47 @@ graph LR
 
 ## Phase 10 — Collaborative Sharing (Real-time Co-editing)
 
-**Goal**: Enable users to share checklists with other users via email for real-time collaborative editing using Firebase.
+**Goal**: Enable users to share checklists with other users via email for real-time collaborative editing using Firebase and ObjectBox offline-first synchronization.
+
+### Root Cause Fixes & Updated Architecture
+
+1. **ObjectBox Filter Fix**:
+   - `ChecklistRepositoryImpl.allChecklists` now maps and filters local ObjectBox items in-memory checking `ownerUserId == ownerUserId || ownerUid == ownerUserId || (userEmail != null && userEmail.isNotEmpty && sharedWith.contains(userEmail))`.
+   - Prevents local queries from ignoring checklists owned by another user that were shared with `userEmail`.
+
+2. **Continuous Real-Time Stream Synchronization**:
+   - `ChecklistRepositoryImpl` maintains a continuous live subscription to `cloudStorage.allChecklists(ownerUserId: ownerUserId, userEmail: userEmail)`.
+   - Incoming snapshots continuously upsert into ObjectBox. When items are unshared or deleted remotely, local entities not owned by the user are purged from ObjectBox.
+   - ObjectBox `.watch()` streams fire automatically to update the UI across all connected collaborators in real-time.
+
+3. **Repository-Managed Sharing**:
+   - `SharingCubit` uses `ChecklistRepository` to execute `shareChecklist` and `unshareChecklist` operations, ensuring local ObjectBox and remote Firestore stay synchronized instantaneously.
 
 ### Changes
 
 #### [MODIFY] `lib/services/cloud/cloud_checklist.dart`
-- Add `List<String> sharedWith` (list of user emails/UIDs) and `String ownerUid` fields to the Firestore document schema.
+- Add `List<String> sharedWith` and `String ownerUid` fields to the Firestore document schema.
 
 #### [MODIFY] `lib/data/local/entities/local_checklist.dart`
 - Add corresponding `sharedWith` and `ownerUid` fields.
 
 #### [MODIFY] `lib/services/cloud/firebase_cloud_storage.dart`
 - Add methods: `shareChecklist(checklistId, email)`, `unshareChecklist(checklistId, email)`, `getSharedChecklists(userEmail)`.
-- Update Firestore security rules to allow read/write access based on the `sharedWith` array.
 
-#### [NEW] `lib/presentation/cubits/sharing/sharing_cubit.dart`
-- `SharingCubit` managing the share dialog state: loading collaborators, adding/removing emails, and real-time stream subscription.
-- When a checklist is shared, the Cubit switches from the ObjectBox cache to a live Firestore `snapshots()` stream to enable real-time updates.
+#### [MODIFY] `lib/data/repositories/checklist_repository_impl.dart`
+- Implement continuous live sync subscription for `allChecklists` stream.
+- In-memory ObjectBox query filter for owned and shared checklists.
+- Immediate local and remote updates in `shareChecklist` and `unshareChecklist`.
 
-#### [NEW] `lib/presentation/widgets/share_dialog.dart`
-- A bottom sheet or dialog for entering an email address and viewing current collaborators.
+#### [MODIFY] `lib/presentation/cubits/sharing/sharing_cubit.dart`
+- `SharingCubit` managing share dialog state, adding/removing emails, and live stream updates.
+
+#### [MODIFY] `lib/presentation/widgets/share_dialog.dart`
+- Dialog UI for adding/removing collaborators by email, displaying active collaborators, and showing feedback.
 
 #### [MODIFY] `lib/view/checklists/checklists_screen.dart`
-- Add a "Share" action on each checklist card.
-- Display a shared indicator (e.g., avatar stack) on shared checklists.
+- Pass `userEmail` to `_notesService.allChecklists(ownerUserId: userId!, userEmail: userEmail)`.
+- Display shared indicator badge and share action on checklist cards.
 
 ---
 

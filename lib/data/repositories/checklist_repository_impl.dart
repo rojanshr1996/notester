@@ -1,21 +1,32 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+
+import 'package:notester/core/service_locator.dart';
+import 'package:notester/data/local/entities/local_checklist.dart';
+import 'package:notester/data/local/objectbox_store.dart';
+import 'package:notester/data/services/notification_service.dart';
 import 'package:notester/domain/repositories/checklist_repository.dart';
+import 'package:notester/objectbox.g.dart';
 import 'package:notester/services/cloud/cloud_checklist.dart';
 import 'package:notester/services/cloud/firebase_cloud_storage.dart';
-import 'package:notester/data/local/objectbox_store.dart';
-import 'package:notester/data/local/entities/local_checklist.dart';
-import 'package:notester/objectbox.g.dart';
 
 /// Concrete implementation of [ChecklistRepository] backed by ObjectBox local store
 /// and [FirebaseCloudStorage] remote source.
 class ChecklistRepositoryImpl implements ChecklistRepository {
   final FirebaseCloudStorage cloudStorage;
   final ObjectBoxStore localStore;
+  final NotificationService _notificationService;
 
-  ChecklistRepositoryImpl(
-      {required this.cloudStorage, required this.localStore});
+  final Map<String, StreamSubscription<Iterable<CloudChecklist>>>
+      _activeSyncSubscriptions = {};
+
+  ChecklistRepositoryImpl({
+    required this.cloudStorage,
+    required this.localStore,
+    NotificationService? notificationService,
+  }) : _notificationService =
+            notificationService ?? getIt<NotificationService>();
 
   CloudChecklist _mapLocalToCloud(LocalChecklist local) {
     List<dynamic> parsedJson = [];
@@ -28,6 +39,7 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
     return CloudChecklist(
       documentId: local.firebaseId,
       ownerUserId: local.ownerUserId,
+      ownerUid: local.ownerUid.isEmpty ? local.ownerUserId : local.ownerUid,
       title: local.title,
       items: parsedJson
           .map((e) => ChecklistItem.fromMap(e as Map<String, dynamic>))
@@ -36,6 +48,7 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
       favourite: local.favourite,
       reminder: local.reminder,
       reminderTimestamp: local.reminderTimestamp,
+      sharedWith: local.sharedWith,
     );
   }
 
@@ -61,15 +74,30 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
     });
   }
 
+  bool _isRelevantForUser(
+      LocalChecklist c, String ownerUserId, String? userEmail) {
+    final isOwner = c.ownerUserId == ownerUserId || c.ownerUid == ownerUserId;
+    final isShared = userEmail != null &&
+        userEmail.isNotEmpty &&
+        c.sharedWith.contains(userEmail);
+    return isOwner || isShared;
+  }
+
   @override
-  Stream<Iterable<CloudChecklist>> allChecklists(
-      {required String ownerUserId}) {
-    _syncChecklists(ownerUserId);
+  Stream<Iterable<CloudChecklist>> allChecklists({
+    required String ownerUserId,
+    String? userEmail,
+  }) {
+    _syncChecklists(ownerUserId, userEmail);
     return localStore.checklistBox
-        .query(LocalChecklist_.ownerUserId.equals(ownerUserId))
+        .query()
         .watch(triggerImmediately: true)
         .map((query) {
-      final list = query.find().map(_mapLocalToCloud).toList();
+      final list = query
+          .find()
+          .where((c) => _isRelevantForUser(c, ownerUserId, userEmail))
+          .map(_mapLocalToCloud)
+          .toList();
       _sortChecklists(list);
       return list;
     });
@@ -82,27 +110,72 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
   }) {
     final isFav = favourite ?? true;
     return localStore.checklistBox
-        .query(LocalChecklist_.ownerUserId
-            .equals(ownerUserId)
-            .and(LocalChecklist_.favourite.equals(isFav)))
+        .query()
         .watch(triggerImmediately: true)
         .map((query) {
-      final list = query.find().map(_mapLocalToCloud).toList();
+      final list = query
+          .find()
+          .where((c) =>
+              (c.ownerUserId == ownerUserId || c.ownerUid == ownerUserId) &&
+              c.favourite == isFav)
+          .map(_mapLocalToCloud)
+          .toList();
       _sortChecklists(list);
       return list;
     });
   }
 
-  Future<void> _syncChecklists(String ownerUserId) async {
-    try {
-      final stream = cloudStorage.allChecklists(ownerUserId: ownerUserId);
-      final cloudChecklists = await stream.first;
-      for (var cloud in cloudChecklists) {
-        _saveCloudChecklistToLocal(cloud);
-      }
-    } catch (e) {
-      log('Sync checklists failed (offline or network error): $e');
-    }
+  void _syncChecklists(String ownerUserId, String? userEmail) {
+    final key = '$ownerUserId:${userEmail ?? ""}';
+    if (_activeSyncSubscriptions.containsKey(key)) return;
+
+    final subscription = cloudStorage
+        .allChecklists(ownerUserId: ownerUserId, userEmail: userEmail)
+        .listen(
+      (cloudChecklists) {
+        final cloudIds = cloudChecklists.map((c) => c.documentId).toSet();
+
+        for (var cloud in cloudChecklists) {
+          final existing = localStore.checklistBox
+              .query(LocalChecklist_.firebaseId.equals(cloud.documentId))
+              .build()
+              .findFirst();
+
+          final isSharedWithUser = userEmail != null &&
+              userEmail.isNotEmpty &&
+              cloud.sharedWith.contains(userEmail) &&
+              cloud.ownerUserId != ownerUserId &&
+              cloud.ownerUid != ownerUserId;
+
+          if (existing == null && isSharedWithUser) {
+            final notifId = cloud.documentId.hashCode.abs();
+            final titleText =
+                cloud.title.trim().isEmpty ? 'Checklist' : cloud.title.trim();
+            _notificationService.showNotification(
+              id: notifId,
+              title: 'New Shared Checklist',
+              body: 'A checklist "$titleText" has been shared with you.',
+            );
+          }
+
+          _saveCloudChecklistToLocal(cloud);
+        }
+
+        final allLocal = localStore.checklistBox.getAll();
+        for (var local in allLocal) {
+          if (_isRelevantForUser(local, ownerUserId, userEmail) &&
+              local.isSynced &&
+              !cloudIds.contains(local.firebaseId)) {
+            localStore.checklistBox.remove(local.obId);
+          }
+        }
+      },
+      onError: (e) {
+        log('Sync checklists failed (offline or network error): $e');
+      },
+    );
+
+    _activeSyncSubscriptions[key] = subscription;
   }
 
   void _saveCloudChecklistToLocal(CloudChecklist cloud) {
@@ -115,15 +188,19 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
         LocalChecklist(
           firebaseId: cloud.documentId,
           ownerUserId: cloud.ownerUserId,
+          ownerUid: cloud.ownerUid,
           title: cloud.title,
         );
 
+    local.ownerUserId = cloud.ownerUserId;
+    local.ownerUid = cloud.ownerUid;
     local.title = cloud.title;
     local.itemsJson = jsonEncode(cloud.items.map((e) => e.toMap()).toList());
     local.createdDate = cloud.createdDate ?? '';
     local.favourite = cloud.favourite ?? false;
     local.reminder = cloud.reminder;
     local.reminderTimestamp = cloud.reminderTimestamp;
+    local.sharedWith = cloud.sharedWith;
     local.isSynced = true;
 
     localStore.checklistBox.put(local);
@@ -143,6 +220,7 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
       final local = LocalChecklist(
         firebaseId: tempId,
         ownerUserId: ownerUserId,
+        ownerUid: ownerUserId,
         title: '',
         createdDate: DateTime.now().toIso8601String(),
         isSynced: false,
@@ -189,7 +267,6 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
       reminderTimestamp: reminderTimestamp,
     )
         .then((_) {
-      // Re-fetch latest local entity before updating sync state to avoid race conditions
       final latestLocal = localStore.checklistBox
           .query(LocalChecklist_.firebaseId.equals(documentId))
           .build()
@@ -214,6 +291,54 @@ class ChecklistRepositoryImpl implements ChecklistRepository {
     }
     cloudStorage.deleteChecklist(documentId: documentId).catchError((e) {
       log('Cloud deleteChecklist error: $e');
+    });
+  }
+
+  @override
+  Future<void> shareChecklist(
+      {required String checklistId, required String email}) async {
+    await cloudStorage.shareChecklist(checklistId, email);
+    final local = localStore.checklistBox
+        .query(LocalChecklist_.firebaseId.equals(checklistId))
+        .build()
+        .findFirst();
+    if (local != null) {
+      if (!local.sharedWith.contains(email)) {
+        local.sharedWith = [...local.sharedWith, email];
+        localStore.checklistBox.put(local);
+      }
+    }
+  }
+
+  @override
+  Future<void> unshareChecklist(
+      {required String checklistId, required String email}) async {
+    await cloudStorage.unshareChecklist(checklistId, email);
+    final local = localStore.checklistBox
+        .query(LocalChecklist_.firebaseId.equals(checklistId))
+        .build()
+        .findFirst();
+    if (local != null) {
+      if (local.sharedWith.contains(email)) {
+        local.sharedWith = local.sharedWith.where((e) => e != email).toList();
+        localStore.checklistBox.put(local);
+      }
+    }
+  }
+
+  @override
+  Stream<Iterable<CloudChecklist>> getSharedChecklists(
+      {required String userEmail}) {
+    return cloudStorage.getSharedChecklists(userEmail);
+  }
+
+  @override
+  Stream<CloudChecklist?> streamChecklist({required String checklistId}) {
+    return cloudStorage.streamChecklist(checklistId).map((cloud) {
+      if (cloud != null) {
+        _saveCloudChecklistToLocal(cloud);
+      }
+      return cloud;
     });
   }
 }

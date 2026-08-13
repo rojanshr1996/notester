@@ -12,6 +12,23 @@ class FakeNotificationService implements NotificationService {
   Future<void> initialize() async {}
 
   @override
+  Future<void> showNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    if (shouldThrow) {
+      throw Exception('Failed to show notification');
+    }
+    scheduledReminders.add({
+      'id': id,
+      'title': title,
+      'body': body,
+      'type': 'immediate',
+    });
+  }
+
+  @override
   Future<void> scheduleReminder({
     required int id,
     required String title,

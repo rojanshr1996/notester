@@ -5,7 +5,8 @@ class ColorSlider extends StatefulWidget {
   final void Function(Color)? callBackColorTapped;
   final Color noteColor;
 
-  const ColorSlider({super.key, this.callBackColorTapped, required this.noteColor});
+  const ColorSlider(
+      {super.key, this.callBackColorTapped, required this.noteColor});
   @override
   ColorSliderState createState() => ColorSliderState();
 }
@@ -299,11 +300,12 @@ class ColorSliderState extends State<ColorSlider> {
     if (indexOfCurrentColor == index) {
       return Container(
         decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
+            color: Theme.of(context).primaryColor,
             border: Border.all(color: Theme.of(context).hintColor),
             shape: BoxShape.circle),
         padding: const EdgeInsets.all(2),
-        child: Icon(Icons.check, color: Theme.of(context).colorScheme.primary, size: 10),
+        child: Icon(Icons.check,
+            color: Theme.of(context).colorScheme.primary, size: 10),
       );
     }
     return null;

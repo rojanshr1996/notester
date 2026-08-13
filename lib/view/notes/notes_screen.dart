@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +26,7 @@ import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/cloud/cloud_note.dart';
 import 'package:notester/services/cloud/firebase_cloud_storage.dart';
 import 'package:notester/services/fcm_services.dart';
+import 'package:notester/utils/app_colors.dart';
 import 'package:notester/utils/dialogs/cannot_share_empty_note_dialog.dart';
 import 'package:notester/utils/dialogs/delete_dialog.dart';
 import 'package:notester/utils/utils.dart';
@@ -103,10 +105,11 @@ class _NotesScreenState extends State<NotesScreen> {
     final scrollDistance = maxHeight - minHeight;
 
     if (_controller.offset > 0 && _controller.offset < scrollDistance) {
-      final double snapOffset = _controller.offset / scrollDistance > 0.5 ? scrollDistance : 0;
+      final double snapOffset =
+          _controller.offset / scrollDistance > 0.5 ? scrollDistance : 0;
 
-      Future.microtask(
-          () => _controller.animateTo(snapOffset, duration: const Duration(milliseconds: 200), curve: Curves.easeIn));
+      Future.microtask(() => _controller.animateTo(snapOffset,
+          duration: const Duration(milliseconds: 200), curve: Curves.easeIn));
     }
   }
 
@@ -127,46 +130,140 @@ class _NotesScreenState extends State<NotesScreen> {
     await Future.delayed(const Duration(milliseconds: 500));
   }
 
+  Future<bool> _showExitConfirmationDialog(BuildContext context) async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          backgroundColor: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24.r),
+            side: BorderSide(
+              color: theme.colorScheme.outline.withValues(alpha: 0.15),
+            ),
+          ),
+          titlePadding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 8.h),
+          contentPadding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 4.h),
+          actionsPadding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
+          title: Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(8.r),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.error.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.power_settings_new_rounded,
+                  color: theme.colorScheme.error,
+                  size: 20.r,
+                ),
+              ),
+              SizedBox(width: 10.w),
+              Text(
+                'Exit App',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Are you sure you want to exit the application?',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Exit',
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onError,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    return shouldExit ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) => PdfDownloadCubit(),
-      child: BlocListener<PdfDownloadCubit, PdfDownloadState>(
-        listener: (context, state) {
-          if (state is PdfDownloadLoading) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Generating PDF...'),
-                backgroundColor: Theme.of(context).primaryColor,
-              ),
-            );
-          } else if (state is PdfDownloadSuccess) {
-            OpenFile.open(state.filePath);
-          } else if (state is PdfDownloadError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: Theme.of(context).colorScheme.error,
-              ),
-            );
-          }
-        },
-        child: Scaffold(
-          drawer: _buildFolderDrawer(context),
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: Column(
-            children: [
-              Expanded(child: _buildNotesTab()),
-              if (_isBannerAdLoaded && _bannerAd != null)
-                SafeArea(
-                  top: false,
-                  child: SizedBox(
-                    width: _bannerAd!.size.width.toDouble(),
-                    height: _bannerAd!.size.height.toDouble(),
-                    child: AdWidget(ad: _bannerAd!),
-                  ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldExit = await _showExitConfirmationDialog(context);
+        if (shouldExit && context.mounted) {
+          SystemNavigator.pop();
+        }
+      },
+      child: BlocProvider(
+        create: (context) => PdfDownloadCubit(),
+        child: BlocListener<PdfDownloadCubit, PdfDownloadState>(
+          listener: (context, state) {
+            if (state is PdfDownloadLoading) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('Generating PDF...'),
+                  backgroundColor: Theme.of(context).primaryColor,
                 ),
-            ],
+              );
+            } else if (state is PdfDownloadSuccess) {
+              OpenFile.open(state.filePath);
+            } else if (state is PdfDownloadError) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(state.message),
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+              );
+            }
+          },
+          child: Scaffold(
+            drawer: _buildFolderDrawer(context),
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+            body: Column(
+              children: [
+                Expanded(child: _buildNotesTab()),
+                if (_isBannerAdLoaded && _bannerAd != null)
+                  SafeArea(
+                    top: false,
+                    child: SizedBox(
+                      width: _bannerAd!.size.width.toDouble(),
+                      height: _bannerAd!.size.height.toDouble(),
+                      child: AdWidget(ad: _bannerAd!),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -188,11 +285,14 @@ class _NotesScreenState extends State<NotesScreen> {
                   builder: (context, refreshValue, _) {
                     Stream<Iterable<CloudNote>> stream;
                     if (selectedTag != null && selectedTag.isNotEmpty) {
-                      stream = getIt<NoteRepository>().getNotesByTag(ownerUserId: userId!, tag: selectedTag);
+                      stream = getIt<NoteRepository>().getNotesByTag(
+                          ownerUserId: userId!, tag: selectedTag);
                     } else if (folderId != null) {
-                      stream = getIt<NoteRepository>().getNotesByFolder(ownerUserId: userId!, folderId: folderId);
+                      stream = getIt<NoteRepository>().getNotesByFolder(
+                          ownerUserId: userId!, folderId: folderId);
                     } else if (filterVal == "fav") {
-                      stream = _notesService.allFavouriteNotes(ownerUserId: userId!, favourite: true);
+                      stream = _notesService.allFavouriteNotes(
+                          ownerUserId: userId!, favourite: true);
                     } else {
                       stream = _notesService.allNotes(ownerUserId: userId!);
                     }
@@ -214,7 +314,8 @@ class _NotesScreenState extends State<NotesScreen> {
 
                               return RefreshIndicator(
                                 onRefresh: _onRefresh,
-                                child: NotificationListener<ScrollEndNotification>(
+                                child:
+                                    NotificationListener<ScrollEndNotification>(
                                   onNotification: (_) {
                                     _snapAppBar();
                                     return false;
@@ -223,68 +324,148 @@ class _NotesScreenState extends State<NotesScreen> {
                                     controller: _controller,
                                     child: CustomScrollView(
                                       controller: _controller,
-                                      physics: const AlwaysScrollableScrollPhysics(),
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
                                       slivers: [
                                         SliverAppBar(
                                           pinned: true,
                                           stretch: true,
                                           centerTitle: false,
-                                          shadowColor: Theme.of(context).colorScheme.shadow,
-                                          iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onPrimary),
-                                          flexibleSpace: BlocBuilder<ThemeCubit, ThemeState>(
-                                            builder: (context, state) => SliverHeaderText(
-                                                maxHeight: maxHeight,
-                                                minHeight: minHeight,
-                                                notesLength: allNotes.isEmpty ? 0 : allNotes.length,
-                                                onlyShowFavorite:
-                                                    _filterValue.value.toLowerCase() == 'fav' ? true : false,
-                                                imagePath: state.isDarkTheme
-                                                    ? "assets/notesImage.png"
-                                                    : "assets/notesImageLightNew.png"),
+                                          shadowColor: Theme.of(context)
+                                              .colorScheme
+                                              .shadow,
+                                          iconTheme: const IconThemeData(
+                                            color: AppColors.cLight,
+                                            shadows: [
+                                              Shadow(
+                                                offset: Offset(0, 1),
+                                                blurRadius: 3.0,
+                                                color: Colors.black45,
+                                              ),
+                                            ],
                                           ),
-                                          expandedHeight: maxHeight - MediaQuery.of(context).padding.top,
+                                          flexibleSpace: BlocBuilder<ThemeCubit,
+                                              ThemeState>(
+                                            builder: (context, state) =>
+                                                SliverHeaderText(
+                                                    maxHeight: maxHeight,
+                                                    minHeight: minHeight,
+                                                    notesLength:
+                                                        allNotes.isEmpty
+                                                            ? 0
+                                                            : allNotes.length,
+                                                    onlyShowFavorite: _filterValue
+                                                                .value
+                                                                .toLowerCase() ==
+                                                            'fav'
+                                                        ? true
+                                                        : false,
+                                                    imagePath: state.isDarkTheme
+                                                        ? "assets/notesImage.png"
+                                                        : "assets/notesImageLightNew.png"),
+                                          ),
+                                          expandedHeight: maxHeight -
+                                              MediaQuery.of(context)
+                                                  .padding
+                                                  .top,
                                           leading: StreamBuilder(
-                                            stream: _notesService.userData(ownerUserId: userId!),
+                                            stream: _notesService.userData(
+                                                ownerUserId: userId!),
                                             builder: (context, snapshot) {
-                                              switch (snapshot.connectionState) {
+                                              switch (
+                                                  snapshot.connectionState) {
                                                 case ConnectionState.waiting:
                                                 case ConnectionState.active:
                                                   if (snapshot.hasData) {
-                                                    final userData = snapshot.data as Iterable<UserModel>;
-                                                    return userData.isEmpty
-                                                        ? const SizedBox.shrink()
-                                                        : Padding(
-                                                            padding: const EdgeInsets.all(8),
-                                                            child: GestureDetector(
-                                                              onTap: () {
-                                                                context.push(AppRoutes.settings);
-                                                              },
-                                                              child: Container(
-                                                                decoration: BoxDecoration(
-                                                                    border: Border.all(
-                                                                        color: Theme.of(context).primaryColor),
-                                                                    color:
-                                                                        Theme.of(context).colorScheme.primaryContainer,
-                                                                    shape: BoxShape.circle),
-                                                                child: ClipRRect(
-                                                                  borderRadius: BorderRadius.circular(100),
-                                                                  child: CachedNetworkImage(
-                                                                    memCacheHeight: 200,
-                                                                    imageUrl: userData.first.profileImage ?? "",
-                                                                    fit: BoxFit.cover,
-                                                                    placeholder: (context, url) => Center(
-                                                                        child: SimpleCircularLoader(
-                                                                            color:
-                                                                                Theme.of(context).colorScheme.outline)),
-                                                                    errorWidget: (context, url, error) => Icon(
-                                                                        Icons.image,
-                                                                        color: Theme.of(context).colorScheme.onSurface,
-                                                                        size: 26.h),
-                                                                  ),
-                                                                ),
-                                                              ),
+                                                    final userData = snapshot
+                                                            .data
+                                                        as Iterable<UserModel>;
+                                                    if (userData.isEmpty)
+                                                      return const SizedBox
+                                                          .shrink();
+                                                    final profileImg = userData
+                                                            .first
+                                                            .profileImage ??
+                                                        "";
+                                                    final userName =
+                                                        userData.first.name ??
+                                                            "User";
+
+                                                    return Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              12),
+                                                      child: GestureDetector(
+                                                        onTap: () {
+                                                          context.push(AppRoutes
+                                                              .settings);
+                                                        },
+                                                        child: Container(
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .surface,
+                                                            shape:
+                                                                BoxShape.circle,
+                                                            border: Border.all(
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .primary,
+                                                              width: 2,
                                                             ),
-                                                          );
+                                                            boxShadow: [
+                                                              BoxShadow(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .shadow,
+                                                                blurRadius: 8,
+                                                                offset:
+                                                                    const Offset(
+                                                                        0, 2),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                          child: ClipOval(
+                                                            child: profileImg
+                                                                    .isNotEmpty
+                                                                ? CachedNetworkImage(
+                                                                    key: ValueKey(
+                                                                        profileImg),
+                                                                    memCacheHeight:
+                                                                        200,
+                                                                    imageUrl:
+                                                                        profileImg,
+                                                                    fit: BoxFit
+                                                                        .cover,
+                                                                    placeholder:
+                                                                        (context,
+                                                                                url) =>
+                                                                            Center(
+                                                                      child:
+                                                                          SimpleCircularLoader(
+                                                                        color: Theme.of(context)
+                                                                            .colorScheme
+                                                                            .primary,
+                                                                        buttonSize:
+                                                                            14,
+                                                                      ),
+                                                                    ),
+                                                                    errorWidget: (context,
+                                                                            url,
+                                                                            error) =>
+                                                                        _buildAvatarFallback(
+                                                                            userName),
+                                                                  )
+                                                                : _buildAvatarFallback(
+                                                                    userName),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    );
                                                   } else {
                                                     return const SizedBox(
                                                       height: 70,
@@ -294,7 +475,8 @@ class _NotesScreenState extends State<NotesScreen> {
 
                                                 default:
                                                   return const Center(
-                                                    child: SimpleCircularLoader(),
+                                                    child:
+                                                        SimpleCircularLoader(),
                                                   );
                                               }
                                             },
@@ -304,20 +486,24 @@ class _NotesScreenState extends State<NotesScreen> {
                                               onPressed: () {
                                                 context.push(AppRoutes.folders);
                                               },
-                                              icon: const Icon(Icons.folder_outlined),
+                                              icon: const Icon(
+                                                  Icons.folder_outlined),
                                               tooltip: "Manage Folders",
                                             ),
                                             IconButton(
                                               onPressed: () {
-                                                context.push(AppRoutes.createUpdateNote);
+                                                context.push(
+                                                    AppRoutes.createUpdateNote);
                                               },
                                               icon: const Icon(Icons.add),
                                             ),
                                             PopupMenuButton(
-                                              color: Theme.of(context).scaffoldBackgroundColor,
+                                              color: Theme.of(context)
+                                                  .scaffoldBackgroundColor,
                                               elevation: 20,
                                               enabled: true,
-                                              icon: const Icon(Icons.filter_list_rounded),
+                                              icon: const Icon(
+                                                  Icons.filter_list_rounded),
                                               tooltip: "Filter list",
                                               onSelected: (String value) {
                                                 _filterValue.value = value;
@@ -329,10 +515,16 @@ class _NotesScreenState extends State<NotesScreen> {
                                                     children: [
                                                       Icon(
                                                         Icons.list,
-                                                        color: Theme.of(context).colorScheme.surface,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurface,
                                                       ),
                                                       const SizedBox(width: 12),
-                                                      Text("Show All", style: Theme.of(context).textTheme.bodyLarge),
+                                                      Text("Show All",
+                                                          style:
+                                                              Theme.of(context)
+                                                                  .textTheme
+                                                                  .bodyLarge),
                                                     ],
                                                   ),
                                                 ),
@@ -342,11 +534,16 @@ class _NotesScreenState extends State<NotesScreen> {
                                                     children: [
                                                       Icon(
                                                         Icons.star,
-                                                        color: Theme.of(context).colorScheme.surface,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurface,
                                                       ),
                                                       const SizedBox(width: 12),
                                                       Text("Only Favourites",
-                                                          style: Theme.of(context).textTheme.bodyLarge),
+                                                          style:
+                                                              Theme.of(context)
+                                                                  .textTheme
+                                                                  .bodyLarge),
                                                     ],
                                                   ),
                                                 ),
@@ -356,48 +553,42 @@ class _NotesScreenState extends State<NotesScreen> {
                                         ),
                                         SliverToBoxAdapter(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                                padding: EdgeInsets.symmetric(
+                                                    horizontal: 14.w,
+                                                    vertical: 12.h),
                                                 child: Row(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
                                                     Expanded(
-                                                      child: ElevatedButton.icon(
-                                                        onPressed: () {
-                                                          context.push(AppRoutes.checklists);
-                                                        },
-                                                        icon: const Icon(Icons.checklist_rounded, size: 20),
-                                                        label: const Text('To-Do List'),
-                                                        style: ElevatedButton.styleFrom(
-                                                          backgroundColor: Theme.of(context).colorScheme.primary,
-                                                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                                                          padding:
-                                                              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                                                          shape: RoundedRectangleBorder(
-                                                            borderRadius: BorderRadius.circular(8),
-                                                          ),
-                                                        ),
+                                                      child:
+                                                          _buildQuickFeatureCard(
+                                                        context: context,
+                                                        icon: Icons
+                                                            .checklist_rounded,
+                                                        title: 'To-Do List',
+                                                        subtitle:
+                                                            'Task checklists',
+                                                        onTap: () => context
+                                                            .push(AppRoutes
+                                                                .checklists),
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 12),
+                                                    SizedBox(width: 12.w),
                                                     Expanded(
-                                                      child: ElevatedButton.icon(
-                                                        onPressed: () {
-                                                          context.push(AppRoutes.scratchpad);
-                                                        },
-                                                        icon: const Icon(Icons.edit_note_rounded, size: 20),
-                                                        label: const Text('Scratch Pad'),
-                                                        style: ElevatedButton.styleFrom(
-                                                          backgroundColor: Theme.of(context).colorScheme.primary,
-                                                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                                                          padding:
-                                                              const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                                                          shape: RoundedRectangleBorder(
-                                                            borderRadius: BorderRadius.circular(8),
-                                                          ),
-                                                        ),
+                                                      child:
+                                                          _buildQuickFeatureCard(
+                                                        context: context,
+                                                        icon:
+                                                            Icons.draw_rounded,
+                                                        title: 'Scratch Pad',
+                                                        subtitle:
+                                                            'Freehand canvas',
+                                                        onTap: () => context
+                                                            .push(AppRoutes
+                                                                .scratchpad),
                                                       ),
                                                     ),
                                                   ],
@@ -405,77 +596,273 @@ class _NotesScreenState extends State<NotesScreen> {
                                               ),
                                               // Tag filter chips bar
                                               StreamBuilder<List<LocalTag>>(
-                                                stream: getIt<TagRepository>().getTags(ownerUserId: userId ?? ''),
-                                                builder: (context, tagSnapshot) {
-                                                  final tags = tagSnapshot.data ?? [];
+                                                stream: getIt<TagRepository>()
+                                                    .getTags(
+                                                        ownerUserId:
+                                                            userId ?? ''),
+                                                builder:
+                                                    (context, tagSnapshot) {
+                                                  final tags =
+                                                      tagSnapshot.data ?? [];
                                                   if (tags.isEmpty) {
-                                                    return const SizedBox.shrink();
+                                                    return const SizedBox
+                                                        .shrink();
                                                   }
+                                                  final displayedTags =
+                                                      tags.take(5).toList();
+                                                  final isSelectedTagBeyondTop5 =
+                                                      selectedTag != null &&
+                                                          selectedTag
+                                                              .isNotEmpty &&
+                                                          !displayedTags.any(
+                                                              (t) =>
+                                                                  t.name ==
+                                                                  selectedTag);
+
                                                   return SingleChildScrollView(
-                                                    scrollDirection: Axis.horizontal,
-                                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                                    scrollDirection:
+                                                        Axis.horizontal,
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 4),
                                                     child: Row(
                                                       children: [
                                                         ChoiceChip(
-                                                          selected: selectedTag == null,
+                                                          selected:
+                                                              selectedTag ==
+                                                                  null,
                                                           showCheckmark: false,
-                                                          selectedColor: Theme.of(context).colorScheme.primary,
-                                                          backgroundColor: Theme.of(context).primaryColor,
+                                                          selectedColor:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .primary,
+                                                          backgroundColor:
+                                                              Theme.of(context)
+                                                                  .primaryColor,
                                                           side: BorderSide(
-                                                            color: selectedTag == null
-                                                                ? Theme.of(context).colorScheme.primary
-                                                                : Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                                                            color: selectedTag ==
+                                                                    null
+                                                                ? Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .primary
+                                                                : Theme.of(
+                                                                        context)
+                                                                    .dividerColor
+                                                                    .withValues(
+                                                                        alpha:
+                                                                            0.3),
                                                           ),
                                                           label: Text(
                                                             'All Tags',
                                                             style: TextStyle(
                                                               fontSize: 13,
-                                                              fontWeight: selectedTag == null
-                                                                  ? FontWeight.bold
-                                                                  : FontWeight.normal,
-                                                              color: selectedTag == null
-                                                                  ? Theme.of(context).colorScheme.onPrimary
-                                                                  : Theme.of(context).textTheme.bodyMedium?.color,
+                                                              fontWeight: selectedTag ==
+                                                                      null
+                                                                  ? FontWeight
+                                                                      .bold
+                                                                  : FontWeight
+                                                                      .normal,
+                                                              color: selectedTag ==
+                                                                      null
+                                                                  ? Theme.of(
+                                                                          context)
+                                                                      .colorScheme
+                                                                      .onPrimary
+                                                                  : Theme.of(
+                                                                          context)
+                                                                      .textTheme
+                                                                      .bodyMedium
+                                                                      ?.color,
                                                             ),
                                                           ),
                                                           onSelected: (_) {
-                                                            _selectedTag.value = null;
+                                                            _selectedTag.value =
+                                                                null;
                                                           },
                                                         ),
-                                                        const SizedBox(width: 8),
-                                                        ...tags.map((t) {
-                                                          final isSelected = selectedTag == t.name;
+                                                        const SizedBox(
+                                                            width: 8),
+                                                        ...displayedTags
+                                                            .map((t) {
+                                                          final isSelected =
+                                                              selectedTag ==
+                                                                  t.name;
                                                           return Padding(
-                                                            padding: const EdgeInsets.only(right: 8),
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                                    right: 8),
                                                             child: ChoiceChip(
-                                                              selected: isSelected,
-                                                              showCheckmark: false,
-                                                              selectedColor: Theme.of(context).colorScheme.primary,
-                                                              backgroundColor: Theme.of(context).primaryColor,
+                                                              selected:
+                                                                  isSelected,
+                                                              showCheckmark:
+                                                                  false,
+                                                              selectedColor:
+                                                                  Theme.of(
+                                                                          context)
+                                                                      .colorScheme
+                                                                      .primary,
+                                                              backgroundColor:
+                                                                  Theme.of(
+                                                                          context)
+                                                                      .primaryColor,
                                                               side: BorderSide(
                                                                 color: isSelected
-                                                                    ? Theme.of(context).colorScheme.primary
-                                                                    : Theme.of(context)
+                                                                    ? Theme.of(
+                                                                            context)
+                                                                        .colorScheme
+                                                                        .primary
+                                                                    : Theme.of(
+                                                                            context)
                                                                         .dividerColor
-                                                                        .withValues(alpha: 0.3),
+                                                                        .withValues(
+                                                                            alpha:
+                                                                                0.3),
                                                               ),
                                                               label: Text(
                                                                 '#${t.name}',
-                                                                style: TextStyle(
+                                                                style:
+                                                                    TextStyle(
                                                                   fontSize: 13,
-                                                                  fontWeight:
-                                                                      isSelected ? FontWeight.bold : FontWeight.normal,
+                                                                  fontWeight: isSelected
+                                                                      ? FontWeight
+                                                                          .bold
+                                                                      : FontWeight
+                                                                          .normal,
                                                                   color: isSelected
-                                                                      ? Theme.of(context).colorScheme.onPrimary
-                                                                      : Theme.of(context).textTheme.bodyMedium?.color,
+                                                                      ? Theme.of(
+                                                                              context)
+                                                                          .colorScheme
+                                                                          .onPrimary
+                                                                      : Theme.of(
+                                                                              context)
+                                                                          .textTheme
+                                                                          .bodyMedium
+                                                                          ?.color,
                                                                 ),
                                                               ),
-                                                              onSelected: (selected) {
-                                                                _selectedTag.value = selected ? t.name : null;
+                                                              onSelected:
+                                                                  (selected) {
+                                                                _selectedTag
+                                                                        .value =
+                                                                    selected
+                                                                        ? t.name
+                                                                        : null;
                                                               },
                                                             ),
                                                           );
                                                         }),
+                                                        if (isSelectedTagBeyondTop5) ...[
+                                                          Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .only(
+                                                                    right: 8),
+                                                            child: ChoiceChip(
+                                                              selected: true,
+                                                              showCheckmark:
+                                                                  false,
+                                                              selectedColor:
+                                                                  Theme.of(
+                                                                          context)
+                                                                      .colorScheme
+                                                                      .primary,
+                                                              backgroundColor:
+                                                                  Theme.of(
+                                                                          context)
+                                                                      .primaryColor,
+                                                              side: BorderSide(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .primary,
+                                                              ),
+                                                              label: Text(
+                                                                '#$selectedTag',
+                                                                style:
+                                                                    TextStyle(
+                                                                  fontSize: 13,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Theme.of(
+                                                                          context)
+                                                                      .colorScheme
+                                                                      .onPrimary,
+                                                                ),
+                                                              ),
+                                                              onSelected: (_) {
+                                                                _selectedTag
+                                                                        .value =
+                                                                    null;
+                                                              },
+                                                            ),
+                                                          ),
+                                                        ],
+                                                        ActionChip(
+                                                          avatar: Icon(
+                                                            Icons
+                                                                .grid_view_rounded,
+                                                            size: 16,
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .onSurface,
+                                                          ),
+                                                          label: Text(
+                                                            'View All',
+                                                            style: TextStyle(
+                                                              fontSize: 13,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .onSurface,
+                                                            ),
+                                                          ),
+                                                          backgroundColor:
+                                                              Theme.of(context)
+                                                                  .primaryColor,
+                                                          side: BorderSide(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .colorScheme
+                                                                .onSurface
+                                                                .withValues(
+                                                                    alpha: 0.3),
+                                                          ),
+                                                          onPressed: () async {
+                                                            final result =
+                                                                await context
+                                                                    .push<
+                                                                        String>(
+                                                              AppRoutes
+                                                                  .tagsFilter,
+                                                              extra:
+                                                                  selectedTag,
+                                                            );
+                                                            if (result !=
+                                                                    null &&
+                                                                mounted) {
+                                                              WidgetsBinding
+                                                                  .instance
+                                                                  .addPostFrameCallback(
+                                                                      (_) {
+                                                                if (mounted) {
+                                                                  _selectedTag
+                                                                      .value = result
+                                                                          .isEmpty
+                                                                      ? null
+                                                                      : result;
+                                                                }
+                                                              });
+                                                            }
+                                                          },
+                                                        ),
                                                       ],
                                                     ),
                                                   );
@@ -488,17 +875,25 @@ class _NotesScreenState extends State<NotesScreen> {
                                           NotesListView(
                                             notes: allNotes,
                                             onTap: (note) {
-                                              context.push(AppRoutes.createUpdateNote, extra: note);
+                                              context.push(
+                                                  AppRoutes.createUpdateNote,
+                                                  extra: note);
                                             },
                                             onImageTap: (imageUrl) {
                                               log(imageUrl);
-                                              context.push(AppRoutes.notesImage, extra: ImageArgs(imageUrl: imageUrl));
+                                              context.push(AppRoutes.notesImage,
+                                                  extra: ImageArgs(
+                                                      imageUrl: imageUrl));
                                             },
                                             onFileTap: (fileArg) {
-                                              if (path.extension(fileArg.fileName) == ".pdf") {
-                                                context.push(AppRoutes.pdfView, extra: fileArg);
+                                              if (path.extension(
+                                                      fileArg.fileName) ==
+                                                  ".pdf") {
+                                                context.push(AppRoutes.pdfView,
+                                                    extra: fileArg);
                                               } else {
-                                                Utils.launchFile(fileArg.fileUrl);
+                                                Utils.launchFile(
+                                                    fileArg.fileUrl);
                                               }
                                             },
                                             onLongPress: (note) {
@@ -508,29 +903,38 @@ class _NotesScreenState extends State<NotesScreen> {
                                                 onDeleteTap: () async {
                                                   context.pop();
 
-                                                  final shouldDelete = await showDeleteDialog(context);
+                                                  final shouldDelete =
+                                                      await showDeleteDialog(
+                                                          context);
                                                   log(shouldDelete.toString());
                                                   if (shouldDelete) {
                                                     if (note.imageUrl != "") {
-                                                      _notesService.deleteFile(note.imageUrl!);
+                                                      _notesService.deleteFile(
+                                                          note.imageUrl!);
                                                     }
                                                     if (note.fileUrl != "") {
-                                                      _notesService.deleteFile(note.fileUrl!);
+                                                      _notesService.deleteFile(
+                                                          note.fileUrl!);
                                                     }
-                                                    await _notesService.deleteNote(documentId: note.documentId);
+                                                    await _notesService
+                                                        .deleteNote(
+                                                            documentId: note
+                                                                .documentId);
                                                   }
                                                 },
                                                 onShareTap: () async {
                                                   context.pop();
                                                   if (note.text.isEmpty) {
-                                                    await showCannotShareEmptyNoteDialog(context);
+                                                    await showCannotShareEmptyNoteDialog(
+                                                        context);
                                                   } else {
                                                     Share.share(note.text);
                                                   }
                                                 },
                                                 onDownloadTap: () {
                                                   context.pop();
-                                                  _downloadNoteAsPdf(context, note);
+                                                  _downloadNoteAsPdf(
+                                                      context, note);
                                                 },
                                               );
                                             },
@@ -539,7 +943,8 @@ class _NotesScreenState extends State<NotesScreen> {
                                           const SliverFillRemaining(
                                             hasScrollBody: false,
                                             child: Center(
-                                              child: NoDataWidget(title: "No notes available"),
+                                              child: NoDataWidget(
+                                                  title: "No notes available"),
                                             ),
                                           ),
                                       ],
@@ -607,7 +1012,8 @@ class _NotesScreenState extends State<NotesScreen> {
     return showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(topLeft: Radius.circular(15.0), topRight: Radius.circular(15.0)),
+        borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(15.0), topRight: Radius.circular(15.0)),
       ),
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       builder: (context) {
@@ -620,18 +1026,24 @@ class _NotesScreenState extends State<NotesScreen> {
               children: [
                 ListTile(
                   onTap: onShareTap,
-                  leading: Icon(Icons.share, color: Theme.of(context).colorScheme.onSurface),
-                  title: Text("Share", style: Theme.of(context).textTheme.bodyLarge),
+                  leading: Icon(Icons.share,
+                      color: Theme.of(context).colorScheme.onSurface),
+                  title: Text("Share",
+                      style: Theme.of(context).textTheme.bodyLarge),
                 ),
                 ListTile(
                   onTap: onDownloadTap,
-                  leading: Icon(Icons.download, color: Theme.of(context).colorScheme.onSurface),
-                  title: Text("Download as PDF", style: Theme.of(context).textTheme.bodyLarge),
+                  leading: Icon(Icons.download,
+                      color: Theme.of(context).colorScheme.onSurface),
+                  title: Text("Download as PDF",
+                      style: Theme.of(context).textTheme.bodyLarge),
                 ),
                 ListTile(
                   onTap: onDeleteTap,
-                  leading: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
-                  title: Text("Delete", style: Theme.of(context).textTheme.bodyLarge),
+                  leading: Icon(Icons.delete,
+                      color: Theme.of(context).colorScheme.error),
+                  title: Text("Delete",
+                      style: Theme.of(context).textTheme.bodyLarge),
                 ),
               ],
             ),
@@ -647,7 +1059,8 @@ class _NotesScreenState extends State<NotesScreen> {
         valueListenable: _selectedFolderId,
         builder: (context, selectedFolderId, _) {
           return StreamBuilder<List<LocalFolder>>(
-            stream: getIt<FolderRepository>().getFolders(ownerUserId: userId ?? ''),
+            stream:
+                getIt<FolderRepository>().getFolders(ownerUserId: userId ?? ''),
             builder: (context, snapshot) {
               final folders = snapshot.data ?? [];
               return ListView(
@@ -663,16 +1076,23 @@ class _NotesScreenState extends State<NotesScreen> {
                       children: [
                         Text(
                           'Folders',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
                                 color: Theme.of(context).colorScheme.onPrimary,
                               ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           'Organize your notes',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.8),
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimary
+                                        .withValues(alpha: 0.8),
+                                  ),
                         ),
                       ],
                     ),
@@ -688,15 +1108,17 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                   const Divider(),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           'MY FOLDERS',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: Theme.of(context).hintColor,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: Theme.of(context).hintColor,
+                                  ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.settings, size: 18),
@@ -711,11 +1133,13 @@ class _NotesScreenState extends State<NotesScreen> {
                   if (folders.isEmpty)
                     const ListTile(
                       dense: true,
-                      title: Text('No folders created yet', style: TextStyle(color: Colors.grey)),
+                      title: Text('No folders created yet',
+                          style: TextStyle(color: Colors.grey)),
                     )
                   else
                     ...folders.map((folder) => ListTile(
-                          leading: const Icon(Icons.folder, color: Colors.amber),
+                          leading:
+                              const Icon(Icons.folder, color: Colors.amber),
                           title: Text(folder.name),
                           selected: selectedFolderId == folder.firebaseId,
                           onTap: () {
@@ -738,6 +1162,107 @@ class _NotesScreenState extends State<NotesScreen> {
             },
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildAvatarFallback(String name) {
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+    final theme = Theme.of(context);
+
+    return Container(
+      color: theme.colorScheme.primary,
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: 16.sp,
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.onPrimary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickFeatureCard({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.15),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow,
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16.r),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+            child: Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(10.r),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20.r,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 10.sp,
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.5),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

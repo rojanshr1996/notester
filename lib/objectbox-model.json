@@ -5,7 +5,7 @@
   "entities": [
     {
       "id": "1:8447032964167298580",
-      "lastPropertyId": "10:8011799393675880243",
+      "lastPropertyId": "12:624728837997333975",
       "name": "LocalChecklist",
       "properties": [
         {
@@ -60,13 +60,23 @@
           "id": "10:8011799393675880243",
           "name": "reminder",
           "type": 9
+        },
+        {
+          "id": "11:1497275134924657501",
+          "name": "ownerUid",
+          "type": 9
+        },
+        {
+          "id": "12:624728837997333975",
+          "name": "sharedWith",
+          "type": 30
         }
       ],
       "relations": []
     },
     {
       "id": "2:2785281893299830721",
-      "lastPropertyId": "16:5656441081658384886",
+      "lastPropertyId": "17:5787171684651218374",
       "name": "LocalNote",
       "properties": [
         {
@@ -251,7 +261,9 @@
   "modelVersionParserMinimum": 5,
   "retiredEntityUids": [],
   "retiredIndexUids": [],
-  "retiredPropertyUids": [],
+  "retiredPropertyUids": [
+    5787171684651218374
+  ],
   "retiredRelationUids": [],
   "version": 1
 }

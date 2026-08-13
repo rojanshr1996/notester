@@ -16,16 +16,19 @@ class AdService {
   }
 
   /// The test ad unit ID for Android banner ads.
-  final String _androidBannerAdUnitId = 'ca-app-pub-3940256099942544/6300978111';
+  final String _androidBannerAdUnitId =
+      'ca-app-pub-3940256099942544/6300978111';
 
   /// The test ad unit ID for iOS banner ads.
   final String _iosBannerAdUnitId = 'ca-app-pub-3940256099942544/2934735716';
 
   /// The test ad unit ID for Android interstitial ads.
-  final String _androidInterstitialAdUnitId = 'ca-app-pub-3940256099942544/1033173712';
+  final String _androidInterstitialAdUnitId =
+      'ca-app-pub-3940256099942544/1033173712';
 
   /// The test ad unit ID for iOS interstitial ads.
-  final String _iosInterstitialAdUnitId = 'ca-app-pub-3940256099942544/4411468910';
+  final String _iosInterstitialAdUnitId =
+      'ca-app-pub-3940256099942544/4411468910';
 
   InterstitialAd? _interstitialAd;
 
@@ -79,7 +82,8 @@ class AdService {
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _interstitialAd = ad;
-          _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
+          _interstitialAd!.fullScreenContentCallback =
+              FullScreenContentCallback(
             onAdDismissedFullScreenContent: (ad) {
               ad.dispose();
               loadInterstitialAd();

@@ -211,7 +211,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
                                           ?.copyWith(
                                               color: Theme.of(context)
                                                   .colorScheme
-                                                  .surface,
+                                                  .onSurface,
                                               fontWeight: semibold),
                                     ),
                                   ),

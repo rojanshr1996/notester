@@ -95,26 +95,44 @@ class ThemeClass {
         cursorColor: AppColors.cDarkBlueAccent,
       ),
       textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 28, fontWeight: black, color: AppColors.cBlack, letterSpacing: 0.5),
-        titleMedium: TextStyle(fontSize: 24, fontWeight: black, color: AppColors.cDarkBlueAccent),
-        titleSmall: TextStyle(fontSize: 20, fontWeight: black, color: AppColors.cDarkBlueAccent),
-        headlineLarge: TextStyle(fontSize: 28, fontWeight: bold, color: AppColors.cDarkBlue),
-        headlineMedium: TextStyle(fontSize: 24, fontWeight: bold, color: AppColors.cDarkBlue),
-        headlineSmall: TextStyle(fontSize: 20, fontWeight: bold, color: AppColors.cDarkBlue),
-        bodyLarge: TextStyle(fontSize: 16, fontWeight: semibold, color: AppColors.cBlack),
+        titleLarge: TextStyle(
+            fontSize: 28,
+            fontWeight: black,
+            color: AppColors.cBlack,
+            letterSpacing: 0.5),
+        titleMedium: TextStyle(
+            fontSize: 24, fontWeight: black, color: AppColors.cDarkBlueAccent),
+        titleSmall: TextStyle(
+            fontSize: 20, fontWeight: black, color: AppColors.cDarkBlueAccent),
+        headlineLarge: TextStyle(
+            fontSize: 28, fontWeight: bold, color: AppColors.cDarkBlue),
+        headlineMedium: TextStyle(
+            fontSize: 24, fontWeight: bold, color: AppColors.cDarkBlue),
+        headlineSmall: TextStyle(
+            fontSize: 20, fontWeight: bold, color: AppColors.cDarkBlue),
+        bodyLarge: TextStyle(
+            fontSize: 16, fontWeight: semibold, color: AppColors.cBlack),
         bodyMedium: TextStyle(fontSize: 14, color: AppColors.cBlack),
         bodySmall: TextStyle(fontSize: 12, color: AppColors.cBlack),
-        displayLarge: TextStyle(fontSize: 24, color: AppColors.cBlack, fontWeight: bold),
-        displayMedium: TextStyle(fontSize: 20, color: AppColors.cBlack, fontWeight: bold),
-        displaySmall: TextStyle(fontSize: 18, color: AppColors.cBlack, fontWeight: semibold),
+        displayLarge:
+            TextStyle(fontSize: 24, color: AppColors.cBlack, fontWeight: bold),
+        displayMedium:
+            TextStyle(fontSize: 20, color: AppColors.cBlack, fontWeight: bold),
+        displaySmall: TextStyle(
+            fontSize: 18, color: AppColors.cBlack, fontWeight: semibold),
         labelSmall: TextStyle(fontSize: 12, color: AppColors.cBlack),
         labelMedium: TextStyle(color: AppColors.cDarkBlue),
-        labelLarge: TextStyle(fontSize: 16, color: AppColors.cBlack, fontWeight: semibold),
+        labelLarge: TextStyle(
+            fontSize: 16, color: AppColors.cBlack, fontWeight: semibold),
       ),
       appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.transparent,
           iconTheme: IconThemeData(color: AppColors.cDarkBlueAccent),
-          titleTextStyle: TextStyle(fontSize: 20, color: AppColors.cDarkBlue, fontWeight: bold, fontFamily: "euclid")),
+          titleTextStyle: TextStyle(
+              fontSize: 20,
+              color: AppColors.cDarkBlue,
+              fontWeight: bold,
+              fontFamily: "euclid")),
       popupMenuTheme: const PopupMenuThemeData(
         color: AppColors.cLight,
         textStyle: TextStyle(color: AppColors.cBlack, fontFamily: "euclid"),
@@ -126,7 +144,8 @@ class ThemeClass {
         ),
         textStyle: TextStyle(color: AppColors.cBlack, fontFamily: "euclid"),
       ),
-      tabBarTheme: const TabBarThemeData(indicatorColor: AppColors.cDeepYellow));
+      tabBarTheme:
+          const TabBarThemeData(indicatorColor: AppColors.cDeepYellow));
 
   static ThemeData darkTheme = ThemeData(
     scaffoldBackgroundColor: AppColors.cDarkBlueAccent,
@@ -138,10 +157,10 @@ class ThemeClass {
     colorScheme: ColorScheme.dark(
       error: AppColors.cRedAccent,
       onError: AppColors.cLight,
-      primary: AppColors.cDarkBlue,
-      onPrimary: AppColors.cLight,
-      secondary: AppColors.cDarkBlueAccent,
-      onSecondary: AppColors.cLight,
+      primary: AppColors.cDarkBlueLight,
+      onPrimary: AppColors.cDarkBlue,
+      secondary: AppColors.cYellow,
+      onSecondary: AppColors.cDarkBlue,
       shadow: AppColors.cBlackShadow.withAlpha(150),
       surface: AppColors.cDarkBlue,
       onSurface: AppColors.cLight,
@@ -155,21 +174,35 @@ class ThemeClass {
       color: AppColors.cLight,
     ),
     textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 28, fontWeight: black, color: AppColors.cLight, letterSpacing: 0.5),
-      titleMedium: TextStyle(fontSize: 24, fontWeight: bold, color: AppColors.cLight),
-      titleSmall: TextStyle(fontSize: 20, fontWeight: bold, color: AppColors.cLight),
-      headlineLarge: TextStyle(fontSize: 28, fontWeight: bold, color: AppColors.cLight),
-      headlineMedium: TextStyle(fontSize: 24, fontWeight: bold, color: AppColors.cLight),
-      headlineSmall: TextStyle(fontSize: 20, fontWeight: bold, color: AppColors.cLight),
-      bodyLarge: TextStyle(fontSize: 16, fontWeight: semibold, color: AppColors.cLight),
+      titleLarge: TextStyle(
+          fontSize: 28,
+          fontWeight: black,
+          color: AppColors.cLight,
+          letterSpacing: 0.5),
+      titleMedium:
+          TextStyle(fontSize: 24, fontWeight: bold, color: AppColors.cLight),
+      titleSmall:
+          TextStyle(fontSize: 20, fontWeight: bold, color: AppColors.cLight),
+      headlineLarge:
+          TextStyle(fontSize: 28, fontWeight: bold, color: AppColors.cLight),
+      headlineMedium:
+          TextStyle(fontSize: 24, fontWeight: bold, color: AppColors.cLight),
+      headlineSmall:
+          TextStyle(fontSize: 20, fontWeight: bold, color: AppColors.cLight),
+      bodyLarge: TextStyle(
+          fontSize: 16, fontWeight: semibold, color: AppColors.cLight),
       bodyMedium: TextStyle(fontSize: 14, color: AppColors.cLight),
       bodySmall: TextStyle(fontSize: 12, color: AppColors.cLight),
-      displayLarge: TextStyle(fontSize: 24, color: AppColors.cLight, fontWeight: bold),
-      displayMedium: TextStyle(fontSize: 20, color: AppColors.cLight, fontWeight: bold),
-      displaySmall: TextStyle(fontSize: 18, color: AppColors.cLight, fontWeight: semibold),
+      displayLarge:
+          TextStyle(fontSize: 24, color: AppColors.cLight, fontWeight: bold),
+      displayMedium:
+          TextStyle(fontSize: 20, color: AppColors.cLight, fontWeight: bold),
+      displaySmall: TextStyle(
+          fontSize: 18, color: AppColors.cLight, fontWeight: semibold),
       labelSmall: TextStyle(fontSize: 12, color: AppColors.cLight),
       labelMedium: TextStyle(color: AppColors.cLight),
-      labelLarge: TextStyle(fontSize: 16, color: AppColors.cLight, fontWeight: semibold),
+      labelLarge: TextStyle(
+          fontSize: 16, color: AppColors.cLight, fontWeight: semibold),
     ),
     textSelectionTheme: const TextSelectionThemeData(
       cursorColor: AppColors.cLight,
@@ -208,7 +241,11 @@ class ThemeClass {
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.transparent,
       iconTheme: IconThemeData(color: AppColors.cLight),
-      titleTextStyle: TextStyle(fontSize: 20, color: AppColors.cLight, fontWeight: bold, fontFamily: "euclid"),
+      titleTextStyle: TextStyle(
+          fontSize: 20,
+          color: AppColors.cLight,
+          fontWeight: bold,
+          fontFamily: "euclid"),
     ),
     popupMenuTheme: const PopupMenuThemeData(
       color: AppColors.cDarkBlue,

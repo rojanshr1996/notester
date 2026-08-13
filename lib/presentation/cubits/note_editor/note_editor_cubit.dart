@@ -63,7 +63,8 @@ class NoteEditorCubit extends Cubit<NoteEditorState> {
     final isBold = style.containsKey(quill.Attribute.bold.key);
     final isItalic = style.containsKey(quill.Attribute.italic.key);
     final isUnderline = style.containsKey(quill.Attribute.underline.key);
-    final isStrikethrough = style.containsKey(quill.Attribute.strikeThrough.key);
+    final isStrikethrough =
+        style.containsKey(quill.Attribute.strikeThrough.key);
     final isListBullets = style.containsKey(quill.Attribute.ul.key);
     final isListNumbers = style.containsKey(quill.Attribute.ol.key);
     final isListCheck = style.containsKey(quill.Attribute.unchecked.key) ||
@@ -207,7 +208,8 @@ class NoteEditorCubit extends Cubit<NoteEditorState> {
           headerAttribute = quill.Attribute.h3;
           break;
         default:
-          headerAttribute = quill.Attribute.clone(quill.Attribute.header, level);
+          headerAttribute =
+              quill.Attribute.clone(quill.Attribute.header, level);
           break;
       }
       _controller.formatSelection(headerAttribute);

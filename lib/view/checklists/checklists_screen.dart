@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:intl/intl.dart';
 import 'package:notester/core/service_locator.dart';
-import 'package:notester/data/services/notification_service.dart';
 import 'package:notester/domain/repositories/checklist_repository.dart';
-import 'package:notester/presentation/cubits/reminder/reminder_cubit.dart';
 import 'package:notester/presentation/routes/app_router.dart';
+import 'package:notester/presentation/widgets/share_dialog.dart';
 import 'package:notester/services/ad_service.dart';
 import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/cloud/cloud_checklist.dart';
@@ -35,6 +33,7 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
   bool _isBannerAdLoaded = false;
 
   String? get userId => _auth.currentUser == null ? "" : _auth.currentUser!.id;
+  String? get userEmail => _auth.currentUser?.email;
 
   @override
   void initState() {
@@ -71,28 +70,153 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
   }
 
   Future<void> _onRefresh() async {
-    // Trigger a rebuild by updating the refresh notifier
     _refreshNotifier.value++;
-    // Add a small delay to show the refresh indicator
     await Future.delayed(const Duration(milliseconds: 500));
+  }
+
+  Widget _buildHeaderStatsCard({
+    required BuildContext context,
+    required int totalChecklists,
+    required int totalTasks,
+    required int completedTasks,
+  }) {
+    final theme = Theme.of(context);
+    final double progress =
+        totalTasks > 0 ? (completedTasks / totalTasks) : 0.0;
+
+    return Container(
+      margin: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 8.h),
+      padding: EdgeInsets.all(16.r),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.15),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(10.r),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14.r),
+                ),
+                child: Icon(
+                  Icons.task_alt_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 22.r,
+                ),
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Task Progress",
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      "$completedTasks of $totalTasks items completed across $totalChecklists lists",
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12.r),
+                ),
+                child: Text(
+                  "${(progress * 100).toInt()}%",
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6.r),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6.h,
+              backgroundColor:
+                  theme.colorScheme.outline.withValues(alpha: 0.15),
+              valueColor:
+                  AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return RemoveFocus(
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
-          title: const Text('To-Do List'),
+          elevation: 0,
+          backgroundColor: theme.scaffoldBackgroundColor,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            'To-Do Lists',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
           actions: [
-            IconButton(
-              onPressed: () async {
-                final checklist = await _notesService.createNewChecklist(ownerUserId: userId!);
-                if (context.mounted) {
-                  _showChecklistDialog(context, checklist: checklist);
-                }
-              },
-              icon: const Icon(Icons.add),
+            Padding(
+              padding: EdgeInsets.only(right: 12.w),
+              child: Material(
+                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: IconButton(
+                  onPressed: () async {
+                    final checklist = await _notesService.createNewChecklist(
+                        ownerUserId: userId!);
+                    if (context.mounted) {
+                      context.push(AppRoutes.createUpdateChecklist,
+                          extra: checklist);
+                    }
+                  },
+                  icon: Icon(
+                    Icons.add_rounded,
+                    color: theme.colorScheme.primary,
+                    size: 22.r,
+                  ),
+                  tooltip: 'Create Checklist',
+                ),
+              ),
             ),
           ],
         ),
@@ -100,7 +224,8 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
           valueListenable: _refreshNotifier,
           builder: (context, refreshValue, _) {
             return StreamBuilder(
-              stream: _notesService.allChecklists(ownerUserId: userId!),
+              stream: _notesService.allChecklists(
+                  ownerUserId: userId!, userEmail: userEmail),
               builder: (context, snapshot) {
                 if (userId == null) {
                   context.go(AppRoutes.login);
@@ -110,29 +235,90 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
                   case ConnectionState.waiting:
                   case ConnectionState.active:
                     if (snapshot.hasData) {
-                      final allChecklists = snapshot.data as Iterable<CloudChecklist>;
+                      final allChecklists =
+                          snapshot.data as Iterable<CloudChecklist>;
+
+                      int totalTasks = 0;
+                      int completedTasks = 0;
+                      for (final cl in allChecklists) {
+                        totalTasks += cl.items.length;
+                        completedTasks +=
+                            cl.items.where((i) => i.isChecked).length;
+                      }
 
                       return allChecklists.isNotEmpty
                           ? RefreshIndicator(
                               onRefresh: _onRefresh,
                               child: CupertinoScrollbar(
                                 child: CustomScrollView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
                                   slivers: [
+                                    SliverToBoxAdapter(
+                                      child: TweenAnimationBuilder<double>(
+                                        tween:
+                                            Tween<double>(begin: 0.0, end: 1.0),
+                                        duration:
+                                            const Duration(milliseconds: 350),
+                                        curve: Curves.easeOutCubic,
+                                        builder: (context, value, child) {
+                                          return Transform.translate(
+                                            offset:
+                                                Offset(0, (1.0 - value) * 16),
+                                            child: Opacity(
+                                              opacity: value.clamp(0.0, 1.0),
+                                              child: child,
+                                            ),
+                                          );
+                                        },
+                                        child: _buildHeaderStatsCard(
+                                          context: context,
+                                          totalChecklists: allChecklists.length,
+                                          totalTasks: totalTasks,
+                                          completedTasks: completedTasks,
+                                        ),
+                                      ),
+                                    ),
                                     ChecklistListView(
                                       checklists: allChecklists,
                                       onTap: (checklist) {
-                                        _showChecklistDialog(context, checklist: checklist);
+                                        context.push(
+                                            AppRoutes.createUpdateChecklist,
+                                            extra: checklist);
+                                      },
+                                      onShareTap: (checklist) {
+                                        ShareDialog.show(context,
+                                            checklist: checklist);
                                       },
                                       onLongPress: (checklist) {
+                                        final isOwner =
+                                            checklist.ownerUserId == userId ||
+                                                checklist.ownerUid == userId;
                                         showChecklistBottomSheet(
                                           context: context,
                                           checklist: checklist,
+                                          isOwner: isOwner,
                                           onDeleteTap: () async {
                                             context.pop();
-                                            final shouldDelete = await showDeleteDialog(context);
+                                            final shouldDelete =
+                                                await showDeleteDialog(context);
                                             if (shouldDelete) {
-                                              await _notesService.deleteChecklist(documentId: checklist.documentId);
+                                              await _notesService
+                                                  .deleteChecklist(
+                                                      documentId:
+                                                          checklist.documentId);
+                                            }
+                                          },
+                                          onLeaveTap: () async {
+                                            context.pop();
+                                            if (userEmail != null &&
+                                                userEmail!.isNotEmpty) {
+                                              await _notesService
+                                                  .unshareChecklist(
+                                                checklistId:
+                                                    checklist.documentId,
+                                                email: userEmail!,
+                                              );
                                             }
                                           },
                                         );
@@ -143,7 +329,8 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
                               ),
                             )
                           : const Center(
-                              child: NoDataWidget(title: "No checklists available"),
+                              child: NoDataWidget(
+                                  title: "No checklists available"),
                             );
                     } else {
                       return const Center(child: SimpleCircularLoader());
@@ -170,321 +357,124 @@ class _ChecklistsScreenState extends State<ChecklistsScreen> {
     );
   }
 
-  void _showChecklistDialog(BuildContext context, {required CloudChecklist checklist}) {
-    final titleController = TextEditingController(text: checklist.title);
-    final items = List<ChecklistItem>.from(checklist.items);
-    String reminderVal = checklist.reminder ?? '';
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setState) {
-          final theme = Theme.of(dialogContext);
-          return AlertDialog(
-            insetPadding: const EdgeInsets.all(18),
-            backgroundColor: theme.primaryColor,
-            title: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: titleController,
-                    keyboardType: TextInputType.multiline,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: theme.textTheme.headlineSmall,
-                    maxLines: null,
-                    decoration: InputDecoration(
-                      hintText: "Checklist Title",
-                      prefixIcon: Icon(Icons.checklist, color: theme.iconTheme.color),
-                      hintStyle: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.hintColor,
-                      ),
-                      border: const UnderlineInputBorder(borderSide: BorderSide.none),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        return ListTile(
-                          contentPadding: const EdgeInsets.all(0),
-                          leading: Checkbox(
-                            value: items[index].isChecked,
-                            checkColor: theme.colorScheme.onPrimary,
-                            onChanged: (value) {
-                              setState(() {
-                                items[index] = items[index].copyWith(isChecked: value ?? false);
-                              });
-                            },
-                          ),
-                          title: Text(
-                            items[index].text,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              decoration: items[index].isChecked ? TextDecoration.lineThrough : null,
-                            ),
-                          ),
-                          trailing: IconButton(
-                            icon: Icon(Icons.delete, color: theme.colorScheme.error),
-                            onPressed: () {
-                              setState(() {
-                                items.removeAt(index);
-                              });
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  SizedBox(height: 12.h),
-                  StatefulBuilder(
-                    builder: (dialogContext, setChipState) {
-                      final reminderDate = reminderVal.isNotEmpty ? DateTime.tryParse(reminderVal) : null;
-                      if (reminderDate == null) {
-                        return ActionChip(
-                          avatar: Icon(
-                            Icons.alarm_add_outlined,
-                            size: 16,
-                            color: theme.iconTheme.color,
-                          ),
-                          label: Text(
-                            'Set Reminder',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.textTheme.bodyMedium?.color,
-                            ),
-                          ),
-                          backgroundColor: theme.primaryColor,
-                          side: BorderSide(
-                            color: theme.hintColor.withValues(alpha: 0.3),
-                          ),
-                          onPressed: () async {
-                            final picked = await ReminderCubit.pickDateTime(dialogContext);
-                            if (picked != null) {
-                              setChipState(() {
-                                reminderVal = picked.toIso8601String();
-                              });
-                              final notifId = checklist.documentId.hashCode.abs();
-                              final title =
-                                  titleController.text.trim().isEmpty ? 'Checklist Reminder' : titleController.text.trim();
-                              await getIt<NotificationService>().scheduleReminder(
-                                id: notifId,
-                                title: title,
-                                body: 'You have a scheduled checklist reminder',
-                                scheduledDate: picked,
-                              );
-                            }
-                          },
-                        );
-                      } else {
-                        final formatted = DateFormat('MMM d, h:mm a').format(reminderDate);
-                        return InputChip(
-                          avatar: Icon(
-                            Icons.alarm,
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                          label: Text(
-                            formatted,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.textTheme.bodyMedium?.color,
-                            ),
-                          ),
-                          backgroundColor: theme.primaryColor,
-                          side: BorderSide(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.5),
-                          ),
-                          onPressed: () async {
-                            final picked = await ReminderCubit.pickDateTime(dialogContext, initialDate: reminderDate);
-                            if (picked != null) {
-                              setChipState(() {
-                                reminderVal = picked.toIso8601String();
-                              });
-                              final notifId = checklist.documentId.hashCode.abs();
-                              final title =
-                                  titleController.text.trim().isEmpty ? 'Checklist Reminder' : titleController.text.trim();
-                              await getIt<NotificationService>().scheduleReminder(
-                                id: notifId,
-                                title: title,
-                                body: 'You have a scheduled checklist reminder',
-                                scheduledDate: picked,
-                              );
-                            }
-                          },
-                          onDeleted: () async {
-                            final notifId = checklist.documentId.hashCode.abs();
-                            await getIt<NotificationService>().cancelReminder(notifId);
-                            setChipState(() {
-                              reminderVal = '';
-                            });
-                          },
-                          deleteIcon: Icon(
-                            Icons.cancel,
-                            size: 16,
-                            color: theme.hintColor,
-                          ),
-                        );
-                      }
-                    },
-                  ),
-                  SizedBox(height: 16.h),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: theme.colorScheme.onPrimary,
-                    ),
-                    onPressed: () {
-                      final controller = TextEditingController();
-                      showDialog(
-                        context: dialogContext,
-                        builder: (addItemContext) {
-                          final itemTheme = Theme.of(addItemContext);
-                          return AlertDialog(
-                            backgroundColor: itemTheme.primaryColor,
-                            title: Text(
-                              'Add Item',
-                              style: itemTheme.textTheme.headlineSmall,
-                            ),
-                            content: TextField(
-                              controller: controller,
-                              style: itemTheme.textTheme.bodyMedium,
-                              decoration: InputDecoration(
-                                labelText: 'Item Text',
-                                labelStyle: itemTheme.textTheme.bodyMedium,
-                                hintText: 'Enter item text...',
-                                hintStyle: itemTheme.textTheme.bodySmall?.copyWith(
-                                  color: itemTheme.hintColor,
-                                ),
-                              ),
-                              autofocus: true,
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(addItemContext).pop(),
-                                child: Text(
-                                  'Cancel',
-                                  style: itemTheme.textTheme.bodyMedium,
-                                ),
-                              ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: itemTheme.colorScheme.primary,
-                                  foregroundColor: itemTheme.colorScheme.onPrimary,
-                                ),
-                                onPressed: () {
-                                  if (controller.text.isNotEmpty) {
-                                    setState(() {
-                                      items.add(ChecklistItem(
-                                        id: DateTime.now().millisecondsSinceEpoch.toString(),
-                                        text: controller.text,
-                                        isChecked: false,
-                                      ));
-                                    });
-                                    Navigator.of(addItemContext).pop();
-                                  }
-                                },
-                                child: Text(
-                                  'Add',
-                                  style: itemTheme.textTheme.bodyMedium?.copyWith(
-                                    color: itemTheme.colorScheme.onPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                    icon: Icon(
-                      Icons.add,
-                      color: theme.colorScheme.onPrimary,
-                    ),
-                    label: Text(
-                      'Add Item',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(
-                  'Cancel',
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: theme.colorScheme.onPrimary,
-                ),
-                onPressed: () async {
-                  final reminderDate = reminderVal.isNotEmpty ? DateTime.tryParse(reminderVal) : null;
-                  await _notesService.updateChecklist(
-                    documentId: checklist.documentId,
-                    title: titleController.text,
-                    items: items,
-                    createdDate: checklist.createdDate ?? DateTime.now().toIso8601String(),
-                    favourite: checklist.favourite ?? false,
-                    reminder: reminderVal,
-                    reminderTimestamp: reminderDate?.millisecondsSinceEpoch,
-                  );
-                  if (dialogContext.mounted) {
-                    Navigator.of(dialogContext).pop();
-                  }
-                },
-                child: Text(
-                  'Save',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onPrimary,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
   showChecklistBottomSheet({
     required BuildContext context,
     required CloudChecklist checklist,
+    required bool isOwner,
     VoidCallback? onDeleteTap,
+    VoidCallback? onLeaveTap,
   }) {
+    final theme = Theme.of(context);
+
     return showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(topLeft: Radius.circular(15.0), topRight: Radius.circular(15.0)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
       ),
-      backgroundColor: Theme.of(context).primaryColor,
+      backgroundColor: theme.colorScheme.surface,
       builder: (context) {
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 24.h),
-          child: Container(
-            color: Colors.transparent,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  onTap: onDeleteTap,
-                  leading: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
-                  title: Text("Delete", style: Theme.of(context).textTheme.bodyLarge),
+          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 20.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2.r),
                 ),
-              ],
-            ),
+              ),
+              SizedBox(height: 16.h),
+              Material(
+                color: Colors.transparent,
+                clipBehavior: Clip.antiAlias,
+                borderRadius: BorderRadius.circular(12.r),
+                child: ListTile(
+                  onTap: () {
+                    context.pop();
+                    ShareDialog.show(context, checklist: checklist);
+                  },
+                  leading: Container(
+                    padding: EdgeInsets.all(8.r),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10.r),
+                    ),
+                    child: Icon(
+                      Icons.share_outlined,
+                      color: theme.colorScheme.primary,
+                      size: 20.r,
+                    ),
+                  ),
+                  title: Text(
+                    "Share Checklist",
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: 4.h),
+              if (isOwner)
+                Material(
+                  color: Colors.transparent,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: ListTile(
+                    onTap: onDeleteTap,
+                    leading: Container(
+                      padding: EdgeInsets.all(8.r),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: theme.colorScheme.error,
+                        size: 20.r,
+                      ),
+                    ),
+                    title: Text(
+                      "Delete Checklist",
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Material(
+                  color: Colors.transparent,
+                  clipBehavior: Clip.antiAlias,
+                  borderRadius: BorderRadius.circular(12.r),
+                  child: ListTile(
+                    onTap: onLeaveTap,
+                    leading: Container(
+                      padding: EdgeInsets.all(8.r),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Icon(
+                        Icons.remove_circle_outline_rounded,
+                        color: theme.colorScheme.error,
+                        size: 20.r,
+                      ),
+                    ),
+                    title: Text(
+                      "Remove from my list",
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         );
       },

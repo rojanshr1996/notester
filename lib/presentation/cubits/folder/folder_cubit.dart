@@ -37,10 +37,22 @@ class FolderCubit extends Cubit<FolderState> {
     required String name,
     String color = '',
   }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) return;
+
+    final isDuplicate = state.folders.any(
+      (f) => f.name.trim().toLowerCase() == trimmedName.toLowerCase(),
+    );
+    if (isDuplicate) {
+      emit(
+          state.copyWith(errorMessage: 'Folder "$trimmedName" already exists'));
+      return;
+    }
+
     try {
       await folderRepository.createFolder(
         ownerUserId: ownerUserId,
-        name: name,
+        name: trimmedName,
         color: color,
       );
     } catch (e) {
@@ -53,10 +65,24 @@ class FolderCubit extends Cubit<FolderState> {
     required String name,
     String? color,
   }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) return;
+
+    final isDuplicate = state.folders.any(
+      (f) =>
+          f.firebaseId != firebaseId &&
+          f.name.trim().toLowerCase() == trimmedName.toLowerCase(),
+    );
+    if (isDuplicate) {
+      emit(
+          state.copyWith(errorMessage: 'Folder "$trimmedName" already exists'));
+      return;
+    }
+
     try {
       await folderRepository.updateFolder(
         firebaseId: firebaseId,
-        name: name,
+        name: trimmedName,
         color: color,
       );
     } catch (e) {

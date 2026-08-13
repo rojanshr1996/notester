@@ -13,8 +13,7 @@ class TagsCubit extends Cubit<TagsState> {
   void loadTags(String ownerUserId) {
     emit(state.copyWith(isLoading: true));
     _tagsSubscription?.cancel();
-    _tagsSubscription =
-        tagRepository.getTags(ownerUserId: ownerUserId).listen(
+    _tagsSubscription = tagRepository.getTags(ownerUserId: ownerUserId).listen(
       (tags) {
         emit(state.copyWith(tags: tags, isLoading: false));
       },

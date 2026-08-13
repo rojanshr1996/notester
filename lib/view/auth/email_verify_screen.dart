@@ -94,7 +94,7 @@ class EmailVerifyScreen extends StatelessWidget {
                     child: Text(
                       "Resend Link",
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.surface),
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                   )
                 ],

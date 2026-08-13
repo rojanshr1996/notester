@@ -1,0 +1,2 @@
+json_key_file("") # Path to the service account json file if using Google Play API
+package_name("com.rojanshr.notester") # Package name from android/app/build.gradle

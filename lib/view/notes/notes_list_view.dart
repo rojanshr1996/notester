@@ -75,9 +75,10 @@ class _NotesListViewState extends State<NotesListView> {
             final hasImage = note.imageUrl != null && note.imageUrl!.isNotEmpty;
             final hasFile = note.fileUrl != null && note.fileUrl!.isNotEmpty;
             final createdDateStr = note.createdDate;
-            final hasCreatedDate = createdDateStr != null && createdDateStr.isNotEmpty;
+            final hasCreatedDate =
+                createdDateStr != null && createdDateStr.isNotEmpty;
 
-            return Card(
+            final cardWidget = Card(
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12.0),
                   side: BorderSide(
@@ -143,19 +144,16 @@ class _NotesListViewState extends State<NotesListView> {
                                     decoration: BoxDecoration(
                                       color: Theme.of(context)
                                           .scaffoldBackgroundColor,
-                                      borderRadius:
-                                          BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: ClipRRect(
-                                      borderRadius:
-                                          BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(10),
                                       child: CachedNetworkImage(
                                         imageUrl: note.imageUrl!,
                                         fit: BoxFit.cover,
                                         memCacheHeight: 50,
-                                        errorWidget:
-                                            (context, url, error) =>
-                                                Icon(
+                                        errorWidget: (context, url, error) =>
+                                            Icon(
                                           Icons.error,
                                           color: Theme.of(context)
                                               .colorScheme
@@ -180,13 +178,17 @@ class _NotesListViewState extends State<NotesListView> {
                                   decoration: BoxDecoration(
                                     color: Theme.of(context)
                                         .scaffoldBackgroundColor,
-                                    borderRadius:
-                                        BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Icon(
-                                      (note.fileName != null && path.extension(note.fileName!) == ".pdf")
+                                      (note.fileName != null &&
+                                              path.extension(note.fileName!) ==
+                                                  ".pdf")
                                           ? Icons.picture_as_pdf
-                                          : (note.fileName != null && path.extension(note.fileName!) == ".pptx")
+                                          : (note.fileName != null &&
+                                                  path.extension(
+                                                          note.fileName!) ==
+                                                      ".pptx")
                                               ? Icons.present_to_all
                                               : Icons.file_copy,
                                       size: 20,
@@ -196,7 +198,8 @@ class _NotesListViewState extends State<NotesListView> {
                                 ),
                               ),
                             const Spacer(),
-                            if (note.reminder != null && note.reminder!.isNotEmpty) ...[
+                            if (note.reminder != null &&
+                                note.reminder!.isNotEmpty) ...[
                               Icon(
                                 Icons.alarm,
                                 size: 16,
@@ -206,9 +209,8 @@ class _NotesListViewState extends State<NotesListView> {
                             ],
                             if (note.favourite == true)
                               Icon(Icons.star,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .secondary),
+                                  color:
+                                      Theme.of(context).colorScheme.secondary),
                           ],
                         )
                       ],
@@ -216,6 +218,26 @@ class _NotesListViewState extends State<NotesListView> {
                   ),
                 ),
               ),
+            );
+
+            return TweenAnimationBuilder<double>(
+              key: ValueKey('note_anim_${note.documentId}_$index'),
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: Duration(milliseconds: 350 + (index % 8) * 60),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) {
+                return Transform.translate(
+                  offset: Offset(0, (1.0 - value) * 24),
+                  child: Transform.scale(
+                    scale: 0.92 + (0.08 * value),
+                    child: Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: child,
+                    ),
+                  ),
+                );
+              },
+              child: cardWidget,
             );
           },
           childCount: widget.notes.length,

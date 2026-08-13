@@ -31,8 +31,8 @@ class NotificationService {
 
       await _notificationsPlugin.initialize(initSettings);
 
-      final androidImplementation = _notificationsPlugin
-          .resolvePlatformSpecificImplementation<
+      final androidImplementation =
+          _notificationsPlugin.resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>();
       if (androidImplementation != null) {
         await androidImplementation.requestNotificationsPermission();
@@ -40,6 +40,40 @@ class NotificationService {
       }
     } catch (e) {
       log('NotificationService initialization failed: $e');
+    }
+  }
+
+  /// Displays an immediate local push notification (e.g. when a shared item is received).
+  Future<void> showNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      const androidDetails = AndroidNotificationDetails(
+        'notester_shared_channel',
+        'Shared Items',
+        channelDescription:
+            'Channel for Shared Notes and Checklists Notifications',
+        importance: Importance.max,
+        priority: Priority.high,
+      );
+
+      const iosDetails = DarwinNotificationDetails();
+
+      const notificationDetails = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
+
+      await _notificationsPlugin.show(
+        id,
+        title,
+        body,
+        notificationDetails,
+      );
+    } catch (e) {
+      log('Error showing notification: $e');
     }
   }
 

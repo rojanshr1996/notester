@@ -5,10 +5,13 @@ import 'package:notester/services/cloud/cloud_checklist.dart';
 /// Implementations delegate to a concrete data source such as
 /// [FirebaseCloudStorage].
 abstract class ChecklistRepository {
-  /// Returns a real-time [Stream] of all checklists belonging to [ownerUserId].
+  /// Returns a real-time [Stream] of all checklists belonging to [ownerUserId] or shared with [userEmail].
   ///
   /// Checklists are sorted: favourites first, then by creation date (newest first).
-  Stream<Iterable<CloudChecklist>> allChecklists({required String ownerUserId});
+  Stream<Iterable<CloudChecklist>> allChecklists({
+    required String ownerUserId,
+    String? userEmail,
+  });
 
   /// Creates a blank checklist for [ownerUserId] and returns the persisted entity.
   Future<CloudChecklist> createNewChecklist({required String ownerUserId});
@@ -31,5 +34,27 @@ abstract class ChecklistRepository {
   Stream<Iterable<CloudChecklist>> allFavouriteChecklists({
     required String ownerUserId,
     bool? favourite,
+  });
+
+  /// Shares a checklist with [email].
+  Future<void> shareChecklist({
+    required String checklistId,
+    required String email,
+  });
+
+  /// Unshares a checklist from [email].
+  Future<void> unshareChecklist({
+    required String checklistId,
+    required String email,
+  });
+
+  /// Returns a real-time [Stream] of checklists shared with [userEmail].
+  Stream<Iterable<CloudChecklist>> getSharedChecklists({
+    required String userEmail,
+  });
+
+  /// Returns a live real-time stream of updates for a single checklist.
+  Stream<CloudChecklist?> streamChecklist({
+    required String checklistId,
   });
 }

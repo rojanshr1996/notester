@@ -15,7 +15,7 @@ class NoDataWidget extends StatelessWidget {
         TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.surface);
+            color: Theme.of(context).colorScheme.onSurface);
     return Center(
       child: Text(
         title,
@@ -41,7 +41,7 @@ class RefreshNoData extends StatelessWidget {
         TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).primaryColor);
+            color: Theme.of(context).colorScheme.onSurface);
     return Stack(
       children: [
         ListView(),

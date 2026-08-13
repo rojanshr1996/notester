@@ -159,7 +159,8 @@ class FirebaseCloudStorage {
         favouriteFieldName: favourite,
         reminderFieldName: reminder,
       };
-      if (reminderTimestamp != null) updates['reminder_timestamp'] = reminderTimestamp;
+      if (reminderTimestamp != null)
+        updates['reminder_timestamp'] = reminderTimestamp;
       if (tags != null) updates[tagsFieldName] = tags;
       if (folderId != null) updates[folderIdFieldName] = folderId;
 
@@ -253,30 +254,41 @@ class FirebaseCloudStorage {
       {required String ownerUserId}) async {
     final document = await checklists.add({
       ownerUserIdFieldName: ownerUserId,
+      'owner_uid': ownerUserId,
       checklistTitleFieldName: '',
       checklistItemsFieldName: [],
       createdDateFieldName: '',
       favouriteFieldName: false,
+      'shared_with': [],
     });
 
     final fetchedChecklist = await document.get();
     return CloudChecklist(
       documentId: fetchedChecklist.id,
       ownerUserId: ownerUserId,
+      ownerUid: ownerUserId,
       title: "",
       items: const [],
       createdDate: "",
       favourite: false,
+      sharedWith: const [],
     );
   }
 
-  Stream<Iterable<CloudChecklist>> allChecklists(
-          {required String ownerUserId}) =>
+  Stream<Iterable<CloudChecklist>> allChecklists({
+    required String ownerUserId,
+    String? userEmail,
+  }) =>
       checklists.snapshots().map(
         (event) {
           final userChecklists = event.docs
               .map((doc) => CloudChecklist.fromSnapshot(doc))
-              .where((checklist) => checklist.ownerUserId == ownerUserId)
+              .where((checklist) =>
+                  checklist.ownerUserId == ownerUserId ||
+                  checklist.ownerUid == ownerUserId ||
+                  (userEmail != null &&
+                      userEmail.isNotEmpty &&
+                      checklist.sharedWith.contains(userEmail)))
               .toList();
 
           // Sort: favorites first, then by creation date (newest first)
@@ -306,6 +318,45 @@ class FirebaseCloudStorage {
           return userChecklists;
         },
       );
+
+  Stream<Iterable<CloudChecklist>> getSharedChecklists(String userEmail) {
+    return checklists
+        .where('shared_with', arrayContains: userEmail)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.docs.map((doc) => CloudChecklist.fromSnapshot(doc)),
+        );
+  }
+
+  Stream<CloudChecklist?> streamChecklist(String checklistId) {
+    return checklists.doc(checklistId).snapshots().map((doc) {
+      if (doc.exists && doc.data() != null) {
+        return CloudChecklist.fromSnapshot(doc);
+      }
+      return null;
+    });
+  }
+
+  Future<void> shareChecklist(String checklistId, String email) async {
+    try {
+      await checklists.doc(checklistId).update({
+        'shared_with': FieldValue.arrayUnion([email]),
+      });
+    } catch (e) {
+      throw CouldNotGetUpdateNoteException();
+    }
+  }
+
+  Future<void> unshareChecklist(String checklistId, String email) async {
+    try {
+      await checklists.doc(checklistId).update({
+        'shared_with': FieldValue.arrayRemove([email]),
+      });
+    } catch (e) {
+      throw CouldNotGetUpdateNoteException();
+    }
+  }
 
   Stream<Iterable<CloudChecklist>> allFavouriteChecklists({
     required String ownerUserId,
@@ -359,7 +410,8 @@ class FirebaseCloudStorage {
         favouriteFieldName: favourite,
         reminderFieldName: reminder,
       };
-      if (reminderTimestamp != null) updates['reminder_timestamp'] = reminderTimestamp;
+      if (reminderTimestamp != null)
+        updates['reminder_timestamp'] = reminderTimestamp;
       await checklists.doc(documentId).update(updates);
     } catch (e) {
       throw CouldNotGetUpdateNoteException();

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:notester/app_update_screen.dart';
@@ -19,8 +20,13 @@ import 'package:notester/view/profile/profile_screen.dart';
 import 'package:notester/view/settings/help_screen.dart';
 import 'package:notester/view/settings/settings.dart';
 import 'package:notester/widgets/enlarge_image.dart';
-
 import 'package:notester/view/notes/folder_management_screen.dart';
+
+import 'package:notester/view/notes/tag_selection_screen.dart';
+import 'package:notester/view/notes/tags_filter_screen.dart';
+
+import 'package:notester/services/cloud/cloud_checklist.dart';
+import 'package:notester/view/checklists/create_update_checklist_screen.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -31,6 +37,7 @@ class AppRoutes {
   static const String notes = '/notes';
   static const String checklists = '/checklists';
   static const String createUpdateNote = '/create_update_note';
+  static const String createUpdateChecklist = '/create_update_checklist';
   static const String pdfView = '/pdf_view';
   static const String enlargeImage = '/enlarge_image';
   static const String notesImage = '/notes/image';
@@ -40,6 +47,8 @@ class AppRoutes {
   static const String scratchpad = '/scratchpad';
   static const String appUpdateScreen = '/app_update';
   static const String folders = '/folders';
+  static const String tagsFilter = '/tags_filter';
+  static const String tagSelection = '/tag_selection';
 }
 
 final appRouter = GoRouter(
@@ -63,13 +72,42 @@ final appRouter = GoRouter(
         path: '/checklists',
         builder: (context, state) => const ChecklistsScreen()),
     GoRoute(
+      path: '/create_update_checklist',
+      pageBuilder: (context, state) => CustomTransitionPage<void>(
+        key: state.pageKey,
+        child: CreateUpdateChecklistScreen(
+          checklist: state.extra as CloudChecklist?,
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final slideTween = Tween<Offset>(
+            begin: const Offset(0.0, 0.08),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+          final fadeTween = Tween<double>(
+            begin: 0.0,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeOut));
+
+          return SlideTransition(
+            position: animation.drive(slideTween),
+            child: FadeTransition(
+              opacity: animation.drive(fadeTween),
+              child: child,
+            ),
+          );
+        },
+      ),
+    ),
+    GoRoute(
       path: '/create_update_note',
       builder: (context, state) {
         final note = state.extra as CloudNote?;
         return MultiBlocProvider(
           providers: [
             BlocProvider(create: (_) => PdfDownloadCubit()),
-            BlocProvider(create: (_) => NoteEditorCubit(initialContent: note?.text)),
+            BlocProvider(
+                create: (_) => NoteEditorCubit(initialContent: note?.text)),
           ],
           child: CreateUpdateNoteView(note: note),
         );
@@ -102,5 +140,61 @@ final appRouter = GoRouter(
     GoRoute(
         path: '/folders',
         builder: (context, state) => const FolderManagementScreen()),
+    GoRoute(
+      path: '/tags_filter',
+      pageBuilder: (context, state) => CustomTransitionPage<String>(
+        key: state.pageKey,
+        child: TagsFilterScreen(
+          initialSelectedTag: state.extra as String?,
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final slideTween = Tween<Offset>(
+            begin: const Offset(0.0, 0.08),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+          final fadeTween = Tween<double>(
+            begin: 0.0,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeOut));
+
+          return SlideTransition(
+            position: animation.drive(slideTween),
+            child: FadeTransition(
+              opacity: animation.drive(fadeTween),
+              child: child,
+            ),
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      path: '/tag_selection',
+      pageBuilder: (context, state) => CustomTransitionPage<List<String>>(
+        key: state.pageKey,
+        child: TagSelectionScreen(
+          initialSelectedTags: (state.extra as List<String>?) ?? [],
+        ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final slideTween = Tween<Offset>(
+            begin: const Offset(0.0, 0.08),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeOutCubic));
+
+          final fadeTween = Tween<double>(
+            begin: 0.0,
+            end: 1.0,
+          ).chain(CurveTween(curve: Curves.easeOut));
+
+          return SlideTransition(
+            position: animation.drive(slideTween),
+            child: FadeTransition(
+              opacity: animation.drive(fadeTween),
+              child: child,
+            ),
+          );
+        },
+      ),
+    ),
   ],
 );
