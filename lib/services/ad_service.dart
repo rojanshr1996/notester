@@ -11,7 +11,10 @@ class AdService {
         // tagForChildDirectedTreatment: TagForChildDirectedTreatment.yes,
         // tagForUnderAgeOfConsent: TagForUnderAgeOfConsent.yes,
         // maxAdContentRating: MaxAdContentRating.g,
-        testDeviceIds: []);
+        testDeviceIds: [
+          '46C0DB15A9FA6A4F25279356D6DAB1BC',
+          '1C06E5A48937F0CFF56867998657D82D'
+        ]);
 
     await MobileAds.instance.updateRequestConfiguration(requestConfiguration);
     await MobileAds.instance.initialize();
