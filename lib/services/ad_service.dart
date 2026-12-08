@@ -1,5 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Service for handling Google Mobile Ads setup and logic.
@@ -7,51 +8,50 @@ class AdService {
   /// Initializes Google Mobile Ads SDK with child-directed settings (COPPA & G content rating).
   Future<void> initialize() async {
     final RequestConfiguration requestConfiguration = RequestConfiguration(
-      tagForChildDirectedTreatment: TagForChildDirectedTreatment.yes,
-      tagForUnderAgeOfConsent: TagForUnderAgeOfConsent.yes,
-      maxAdContentRating: MaxAdContentRating.g,
-    );
+        // tagForChildDirectedTreatment: TagForChildDirectedTreatment.yes,
+        // tagForUnderAgeOfConsent: TagForUnderAgeOfConsent.yes,
+        // maxAdContentRating: MaxAdContentRating.g,
+        testDeviceIds: []);
+
     await MobileAds.instance.updateRequestConfiguration(requestConfiguration);
     await MobileAds.instance.initialize();
   }
 
   /// The test ad unit ID for Android banner ads.
   final String _androidBannerAdUnitId =
-      'ca-app-pub-3940256099942544/6300978111';
+      'ca-app-pub-6085838191865376/4268119199';
 
   /// The test ad unit ID for iOS banner ads.
-  final String _iosBannerAdUnitId = 'ca-app-pub-3940256099942544/2934735716';
+  final String _iosBannerAdUnitId = 'ca-app-pub-6085838191865376/4268119199';
 
   /// The test ad unit ID for Android interstitial ads.
   final String _androidInterstitialAdUnitId =
-      'ca-app-pub-3940256099942544/1033173712';
+      'ca-app-pub-6085838191865376/6822878775';
 
   /// The test ad unit ID for iOS interstitial ads.
   final String _iosInterstitialAdUnitId =
-      'ca-app-pub-3940256099942544/4411468910';
+      'ca-app-pub-6085838191865376/6822878775';
 
   InterstitialAd? _interstitialAd;
 
-  /// Gets the appropriate banner ad unit ID based on platform.
   String get bannerAdUnitId {
-    if (Platform.isAndroid) {
-      return _androidBannerAdUnitId;
-    } else if (Platform.isIOS) {
-      return _iosBannerAdUnitId;
-    } else {
-      throw UnsupportedError('Unsupported platform');
+    if (kDebugMode) {
+      return Platform.isAndroid
+          ? 'ca-app-pub-3940256099942544/6300978111'
+          : 'ca-app-pub-3940256099942544/2934735716';
     }
+    return Platform.isAndroid ? _androidBannerAdUnitId : _iosBannerAdUnitId;
   }
 
-  /// Gets the appropriate interstitial ad unit ID based on platform.
   String get interstitialAdUnitId {
-    if (Platform.isAndroid) {
-      return _androidInterstitialAdUnitId;
-    } else if (Platform.isIOS) {
-      return _iosInterstitialAdUnitId;
-    } else {
-      throw UnsupportedError('Unsupported platform');
+    if (kDebugMode) {
+      return Platform.isAndroid
+          ? 'ca-app-pub-3940256099942544/1033173712'
+          : 'ca-app-pub-3940256099942544/4411468910';
     }
+    return Platform.isAndroid
+        ? _androidInterstitialAdUnitId
+        : _iosInterstitialAdUnitId;
   }
 
   /// Creates and loads a banner ad.

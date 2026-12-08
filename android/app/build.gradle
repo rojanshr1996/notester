@@ -60,6 +60,12 @@ android {
         targetSdk 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        
+        // Exclude x86 and x86_64 architectures to reduce the App Bundle size.
+        // These are mostly used for emulators. 99% of physical Android devices use ARM.
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
+        }
     }
 
     signingConfigs {
