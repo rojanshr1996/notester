@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:ui';
 
+import 'package:clarity_flutter/clarity_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -10,17 +11,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:notester/core/service_locator.dart';
+import 'package:notester/data/services/notification_service.dart';
+import 'package:notester/presentation/cubits/app_update/app_update_cubit.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+import 'package:notester/presentation/cubits/theme/theme_cubit.dart';
+import 'package:notester/presentation/cubits/theme/theme_state.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 import 'package:notester/services/ad_service.dart';
-import 'package:notester/utils/app_colors.dart';
 import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/fcm_services.dart';
 import 'package:notester/services/notester_remote_config_service.dart';
-import 'package:notester/data/services/notification_service.dart';
-import 'package:notester/presentation/routes/app_router.dart';
-import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
-import 'package:notester/presentation/cubits/app_update/app_update_cubit.dart';
-import 'package:notester/presentation/cubits/theme/theme_cubit.dart';
-import 'package:notester/presentation/cubits/theme/theme_state.dart';
+import 'package:notester/utils/app_colors.dart';
 
 Future<void> main() async {
   runZonedGuarded(() async {
@@ -45,7 +46,14 @@ Future<void> main() async {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
       return true;
     };
-    runApp(const MyApp());
+    runApp(
+      ClarityWidget(
+        app: const MyApp(),
+        clarityConfig: ClarityConfig(
+          projectId: 'zpxnbb4cmb',
+        ),
+      ),
+    );
   }, (error, stackTrace) {
     log('This is a pure Dart error: $error --> $stackTrace');
   });

@@ -567,7 +567,7 @@ class _CreateUpdateChecklistScreenState
                                         _toggleItemChecked(index, val),
                                   ),
                                   title: TextFormField(
-                                    key: ValueKey('${item.id}_${item.text}'),
+                                    key: ValueKey(item.id),
                                     initialValue: item.text,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: item.isChecked
