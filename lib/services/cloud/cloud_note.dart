@@ -15,6 +15,9 @@ class CloudNote {
   final String? fileName;
   final bool? favourite;
   final String? reminder;
+  final int? reminderTimestamp;
+  final List<String> tags;
+  final String? folderId;
 
   const CloudNote({
     required this.documentId,
@@ -28,6 +31,9 @@ class CloudNote {
     this.fileName,
     this.favourite,
     this.reminder,
+    this.reminderTimestamp,
+    this.tags = const [],
+    this.folderId,
   });
 
   CloudNote.fromSnapshot(QueryDocumentSnapshot<Map<String, dynamic>> snapshot)
@@ -43,7 +49,13 @@ class CloudNote {
         favourite = snapshot.data()[favouriteFieldName] == ""
             ? false
             : snapshot.data()[favouriteFieldName] as bool?,
-        reminder = snapshot.data()[reminderFieldName] as String?;
+        reminder = snapshot.data()[reminderFieldName] as String?,
+        reminderTimestamp = snapshot.data()['reminder_timestamp'] as int?,
+        tags = (snapshot.data()[tagsFieldName] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
+        folderId = snapshot.data()[folderIdFieldName] as String?;
 }
 
 Color? _parseColor(String? colorInt) => colorInt == null || colorInt == ""

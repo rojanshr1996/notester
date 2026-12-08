@@ -2,12 +2,12 @@ import 'package:custom_widgets/custom_widgets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_event.dart';
-import 'package:notester/bloc/authBloc/auth_state.dart';
-import 'package:notester/utils/app_colors.dart';
+import 'package:go_router/go_router.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+
+import 'package:notester/presentation/cubits/auth/auth_state.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 import 'package:notester/utils/constants.dart';
-import 'package:notester/view/auth/login_screen.dart';
 
 class EmailVerifyScreen extends StatelessWidget {
   const EmailVerifyScreen({super.key});
@@ -23,10 +23,12 @@ class EmailVerifyScreen extends StatelessWidget {
             ? "Welcome"
             : ""),
       ),
-      body: BlocConsumer<AuthBloc, AuthState>(
+      body: BlocConsumer<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthStateLoggedOut) {
-            Utilities.removeStackActivity(context, const LoginScreen());
+            if (context.mounted) {
+              context.go(AppRoutes.login);
+            }
           }
         },
         builder: (context, state) {
@@ -41,11 +43,12 @@ class EmailVerifyScreen extends StatelessWidget {
                   Container(
                     height: 70,
                     width: 70,
-                    decoration: const BoxDecoration(
-                        color: AppColors.cDarkBlue, shape: BoxShape.circle),
-                    child: const Icon(
+                    decoration: BoxDecoration(
+                        color: Theme.of(context).primaryColor,
+                        shape: BoxShape.circle),
+                    child: Icon(
                       Icons.person_outline_outlined,
-                      color: AppColors.cDarkBlueLight,
+                      color: Theme.of(context).colorScheme.onPrimary,
                       size: 38,
                     ),
                   ),
@@ -81,8 +84,7 @@ class EmailVerifyScreen extends StatelessWidget {
                           Theme.of(context).buttonTheme.colorScheme?.primary,
                       // onPressed: () => _sendEmailVerification(context),
                       onPressed: () {
-                        BlocProvider.of<AuthBloc>(context)
-                            .add(const AuthEventLogout());
+                        BlocProvider.of<AuthCubit>(context).logout();
                       },
                     ),
                   ),
@@ -92,7 +94,7 @@ class EmailVerifyScreen extends StatelessWidget {
                     child: Text(
                       "Resend Link",
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.surface),
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                   )
                 ],
@@ -105,8 +107,7 @@ class EmailVerifyScreen extends StatelessWidget {
   }
 
   void _sendEmailVerification(context) {
-    BlocProvider.of<AuthBloc>(context)
-        .add(const AuthEventSendEmailVerification());
+    BlocProvider.of<AuthCubit>(context).sendEmailVerification();
   }
 }
 
@@ -129,7 +130,7 @@ class IndexButtons extends StatelessWidget {
     required this.title,
     this.buttonColor,
     this.onPressed,
-    this.textStyle = const TextStyle(color: AppColors.cDarkBlueLight),
+    this.textStyle,
     this.borderRadius,
     this.prefixIcon,
     required this.splashBorderRadius,

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notester — Your All-in-One Productivity Workspace</title>
+  <meta name="description" content="Notester combines rich text notes, interactive checklists, a digital scratchpad, and instant PDF generation into one beautiful app. Offline-first with seamless cloud sync.">
+  <meta name="keywords" content="notester, note taking app, checklist app, productivity, scratchpad, drawing, PDF export, offline notes, cloud sync">
+  <meta name="theme-color" content="#0b2d39">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Notester — Your All-in-One Productivity Workspace">
+  <meta property="og:description" content="Rich text notes, checklists, digital sketching, and PDF export — all in one beautifully crafted app.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/images/hero-mockup.jpg">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Navigation -->
+  <nav id="navbar" class="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo">
+        <span class="logo-icon">📝</span>
+        <span class="logo-text">Notester</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#showcase" class="nav-link">Showcase</a>
+        <a href="#why" class="nav-link">Why Notester</a>
+        <a href="#download" class="nav-btn">Download</a>
+      </div>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle menu">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+    <div id="mobile-nav" class="mobile-nav">
+      <a href="#features" class="mobile-nav-link">Features</a>
+      <a href="#showcase" class="mobile-nav-link">Showcase</a>
+      <a href="#why" class="mobile-nav-link">Why Notester</a>
+      <a href="#download" class="mobile-nav-link nav-btn">Download</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section id="hero" class="hero">
+    <div class="hero-bg-shapes">
+      <div class="shape shape-1"></div>
+      <div class="shape shape-2"></div>
+      <div class="shape shape-3"></div>
+    </div>
+    <div class="hero-container">
+      <div class="hero-content">
+        <div class="hero-badge">✨ Your Productivity, Reimagined</div>
+        <h1 class="hero-title">
+          Notes, Checklists &amp; Sketches —
+          <span class="gradient-text">All in One Place</span>
+        </h1>
+        <p class="hero-subtitle">
+          Notester is the beautifully crafted productivity app that combines rich text notes,
+          interactive checklists, a digital sketchpad, and instant PDF generation.
+          Works offline, syncs everywhere.
+        </p>
+        <div class="hero-actions">
+          <a href="#download" class="btn btn-primary btn-lg">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download Free
+          </a>
+          <a href="#features" class="btn btn-ghost btn-lg">
+            Explore Features
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat">
+            <span class="stat-value">4.8★</span>
+            <span class="stat-label">App Rating</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-value">Free</span>
+            <span class="stat-label">No Subscription</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-value">Offline</span>
+            <span class="stat-label">First Design</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-image">
+        <div class="phone-glow"></div>
+        <img src="images/hero-mockup.jpg" alt="Notester app showing colorful note cards in a grid layout" class="hero-phone" loading="eager">
+      </div>
+    </div>
+    <div class="hero-scroll-indicator">
+      <span>Scroll to explore</span>
+      <div class="scroll-arrow">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section id="features" class="features">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-badge">Features</span>
+        <h2 class="section-title">Everything You Need to <span class="gradient-text">Stay Productive</span></h2>
+        <p class="section-subtitle">Notester packs powerful features into a clean, intuitive interface that adapts to your workflow.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card feature-card-lg" data-animate>
+          <div class="feature-icon feature-icon-blue">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </div>
+          <h3>Rich Text Editor</h3>
+          <p>Format your notes with bold, italic, headers, lists, and more using a powerful WYSIWYG editor. Express yourself with full creative control.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-green">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </div>
+          <h3>Smart Checklists</h3>
+          <p>Create interactive to-do lists with progress tracking. Stay on top of tasks with visual completion indicators.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-purple">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+          </div>
+          <h3>Digital Scratchpad</h3>
+          <p>Draw, doodle, and sketch freely with customizable pen tools, colors, and an undo/redo system.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-red">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          </div>
+          <h3>Instant PDF Export</h3>
+          <p>Convert any note into a beautifully formatted PDF document ready for printing, sharing, or archiving.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-teal">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+          </div>
+          <h3>Cloud Sync</h3>
+          <p>Your notes sync seamlessly across all your devices. Start on your phone, continue on your tablet.</p>
+        </div>
+        <div class="feature-card feature-card-lg" data-animate>
+          <div class="feature-icon feature-icon-yellow">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </div>
+          <h3>Offline First</h3>
+          <p>Works perfectly without internet. Your notes are stored locally with lightning-fast ObjectBox database and sync automatically when you're back online.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-blue">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>Secure Auth</h3>
+          <p>Sign in securely with email or Google One-Tap. Your data stays private and protected.</p>
+        </div>
+        <div class="feature-card" data-animate>
+          <div class="feature-icon feature-icon-green">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </div>
+          <h3>Dark &amp; Light Mode</h3>
+          <p>Switch between elegant dark and light themes. Easy on the eyes, beautiful in every setting.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Showcase Section -->
+  <section id="showcase" class="showcase">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-badge">Showcase</span>
+        <h2 class="section-title">See Notester <span class="gradient-text">In Action</span></h2>
+        <p class="section-subtitle">From quick notes to detailed checklists and creative sketches — Notester adapts to your needs.</p>
+      </div>
+      <div class="showcase-grid">
+        <div class="showcase-item" data-animate>
+          <div class="showcase-image-wrapper">
+            <img src="images/hero-mockup.jpg" alt="Notester rich text notes with colorful card grid" loading="lazy">
+          </div>
+          <div class="showcase-info">
+            <h3>📝 Rich Text Notes</h3>
+            <p>Create beautiful, formatted notes with custom colors, images, file attachments, and rich text styling.</p>
+          </div>
+        </div>
+        <div class="showcase-item" data-animate>
+          <div class="showcase-image-wrapper">
+            <img src="images/checklist-mockup.jpg" alt="Notester interactive checklist with progress tracking" loading="lazy">
+          </div>
+          <div class="showcase-info">
+            <h3>✅ Interactive Checklists</h3>
+            <p>Stay organized with smart checklists. Track progress, mark tasks complete, and never miss a to-do.</p>
+          </div>
+        </div>
+        <div class="showcase-item" data-animate>
+          <div class="showcase-image-wrapper">
+            <img src="images/sketch-mockup.jpg" alt="Notester digital scratchpad with freehand drawings" loading="lazy">
+          </div>
+          <div class="showcase-info">
+            <h3>🎨 Digital Scratchpad</h3>
+            <p>Unleash your creativity with a freehand drawing canvas. Perfect for diagrams, doodles, and quick sketches.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why Notester Section -->
+  <section id="why" class="why-section">
+    <div class="section-container">
+      <div class="section-header">
+        <span class="section-badge">Why Notester</span>
+        <h2 class="section-title">Built for <span class="gradient-text">Everyone</span></h2>
+        <p class="section-subtitle">Whether you're a student, professional, or creative — Notester fits right into your life.</p>
+      </div>
+      <div class="why-grid">
+        <div class="why-card" data-animate>
+          <div class="why-emoji">🎓</div>
+          <h3>Students</h3>
+          <p>Take structured lecture notes with rich formatting, sketch diagrams, attach files, and export to PDF for studying.</p>
+        </div>
+        <div class="why-card" data-animate>
+          <div class="why-emoji">💼</div>
+          <h3>Professionals</h3>
+          <p>Manage tasks with checklists, capture meeting notes quickly, sync across devices, and generate professional PDF reports.</p>
+        </div>
+        <div class="why-card" data-animate>
+          <div class="why-emoji">🎨</div>
+          <h3>Creatives</h3>
+          <p>Doodle ideas on the scratchpad, attach inspiration images to notes, and organize creative projects with colorful cards.</p>
+        </div>
+        <div class="why-card" data-animate>
+          <div class="why-emoji">👨‍👩‍👧‍👦</div>
+          <h3>Families &amp; Kids</h3>
+          <p>Kid-friendly and safe with child-directed ad settings. Perfect for homework lists, drawing practice, and family reminders.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA / Download Section -->
+  <section id="download" class="download-section">
+    <div class="download-bg-shapes">
+      <div class="shape shape-4"></div>
+      <div class="shape shape-5"></div>
+    </div>
+    <div class="section-container">
+      <div class="download-content">
+        <h2 class="download-title">Ready to Boost Your Productivity?</h2>
+        <p class="download-subtitle">Download Notester today and experience the all-in-one workspace that works the way you think.</p>
+        <div class="download-buttons">
+          <a href="#" class="store-btn" aria-label="Get it on Google Play">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M3.609 1.814L13.793 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.199l2.302 2.302a1 1 0 0 1 0 1.38l-2.302 2.302L15.191 12l2.507-2.492zM5.864 2.658L16.8 8.99l-2.302 2.302L5.864 2.658z"/></svg>
+            <div>
+              <span class="store-label">GET IT ON</span>
+              <span class="store-name">Google Play</span>
+            </div>
+          </a>
+          <a href="#" class="store-btn" aria-label="Download on the App Store">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+            <div>
+              <span class="store-label">Download on the</span>
+              <span class="store-name">App Store</span>
+            </div>
+          </a>
+        </div>
+        <p class="download-note">Free to use · No subscription required · Available on Android &amp; iOS</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <span class="logo-icon">📝</span>
+        <span class="logo-text">Notester</span>
+      </div>
+      <p class="footer-tagline">Your all-in-one productivity workspace.</p>
+      <div class="footer-links">
+        <a href="#">Privacy Policy</a>
+        <a href="#">Terms of Service</a>
+        <a href="#">Support</a>
+      </div>
+      <p class="footer-copy">&copy; 2024 Notester. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

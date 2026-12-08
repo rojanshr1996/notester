@@ -9,13 +9,13 @@ class SliverHeaderText extends StatelessWidget {
   final bool onlyShowFavorite;
 
   const SliverHeaderText({
-    Key? key,
+    super.key,
     required this.maxHeight,
     required this.minHeight,
     this.notesLength = 0,
     this.imagePath = "",
     required this.onlyShowFavorite,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +27,27 @@ class SliverHeaderText extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            imagePath == ""
-                ? Container(color: Theme.of(context).scaffoldBackgroundColor)
-                : Image.asset(
-                    imagePath,
-                    fit: BoxFit.cover,
+            if (imagePath.isEmpty)
+              Container(color: Theme.of(context).scaffoldBackgroundColor)
+            else
+              Image.asset(
+                imagePath,
+                fit: BoxFit.cover,
+              ),
+            if (imagePath.isNotEmpty)
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.45),
+                    ],
                   ),
-            _buildTitle(animation),
+                ),
+              ),
+            _buildTitle(context, animation),
           ],
         );
       },
@@ -50,7 +64,21 @@ class SliverHeaderText extends StatelessWidget {
     return expandRatio;
   }
 
-  Align _buildTitle(Animation<double> animation) {
+  Align _buildTitle(BuildContext context, Animation<double> animation) {
+    final textColor = imagePath.isNotEmpty
+        ? AppColors.cLight
+        : Theme.of(context).colorScheme.onSurface;
+
+    final shadows = imagePath.isNotEmpty
+        ? [
+            Shadow(
+              offset: const Offset(0, 1.5),
+              blurRadius: 4.0,
+              color: Colors.black.withValues(alpha: 0.6),
+            ),
+          ]
+        : null;
+
     return Align(
       alignment: AlignmentTween(
               begin: Alignment.bottomCenter, end: Alignment.bottomLeft)
@@ -64,10 +92,11 @@ class SliverHeaderText extends StatelessWidget {
             Text(
               onlyShowFavorite ? 'Favourites' : "All Notes",
               style: TextStyle(
-                  fontSize:
-                      Tween<double>(begin: 18, end: 32).evaluate(animation),
-                  color: AppColors.cWhite,
-                  fontWeight: FontWeight.w600),
+                fontSize: Tween<double>(begin: 18, end: 32).evaluate(animation),
+                color: textColor,
+                shadows: shadows,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             notesLength == 0
                 ? const SizedBox()
@@ -78,7 +107,8 @@ class SliverHeaderText extends StatelessWidget {
                     style: TextStyle(
                       fontSize:
                           Tween<double>(begin: 0, end: 14).evaluate(animation),
-                      color: AppColors.cLightShade,
+                      color: textColor.withValues(alpha: 0.9),
+                      shadows: shadows,
                     ),
                   ),
           ],

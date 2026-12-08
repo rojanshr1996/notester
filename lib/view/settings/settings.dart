@@ -1,30 +1,27 @@
-import 'dart:developer';
-
-import 'package:custom_widgets/custom_widgets.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_bloc.dart';
-import 'package:notester/bloc/authBloc/auth_event.dart';
-import 'package:notester/bloc/authBloc/auth_state.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:go_router/go_router.dart';
 import 'package:notester/core/service_locator.dart';
 import 'package:notester/model/model.dart';
-import 'package:notester/provider/dark_theme_provider.dart';
+import 'package:notester/presentation/cubits/auth/auth_cubit.dart';
+import 'package:notester/presentation/cubits/auth/auth_state.dart';
+import 'package:notester/presentation/cubits/theme/theme_cubit.dart';
+import 'package:notester/presentation/routes/app_router.dart';
 import 'package:notester/services/auth_services.dart';
 import 'package:notester/services/cloud/cloud_note.dart';
 import 'package:notester/services/cloud/firebase_cloud_storage.dart';
 import 'package:notester/services/notester_remote_config_service.dart';
 import 'package:notester/utils/constants.dart';
 import 'package:notester/utils/dialogs/logout_dialog.dart';
-import 'package:notester/view/auth/login_screen.dart';
-import 'package:notester/view/route/routes.dart';
 import 'package:notester/widgets/about_text_dialog.dart';
 import 'package:notester/widgets/logo_widget.dart';
 import 'package:notester/widgets/settings_user_header.dart';
-import 'package:notester/widgets/simple_circular_loader.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import 'package:notester/widgets/staggered_entrance.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -36,293 +33,407 @@ class Settings extends StatefulWidget {
 class _SettingsState extends State<Settings> {
   bool _light = false;
   late final FirebaseCloudStorage _notesService;
-  final AuthServices _auth = AuthServices();
+  late final AuthServices _auth;
+  late final Stream<Iterable<UserModel>> _userStream;
+  String? _cachedName;
+  String? _cachedProfilePic;
+
   String? get userId => _auth.currentUser == null ? "" : _auth.currentUser!.id;
-
-  onToggleDarkMode(BuildContext context) {
-    final themeChange = Provider.of<DarkThemeProvider>(context, listen: false);
-
-    setState(() {
-      _light = !_light;
-    });
-
-    themeChange.darkTheme = _light;
-  }
 
   @override
   void initState() {
     super.initState();
-    _notesService = FirebaseCloudStorage();
+    _auth = getIt<AuthServices>();
+    _notesService = getIt<FirebaseCloudStorage>();
+    _userStream = _notesService.userData(ownerUserId: userId ?? '');
+
+    final email = _auth.currentUser?.email ?? '';
+    if (email.isNotEmpty) {
+      final nameFromEmail = email.split('@').first;
+      if (nameFromEmail.isNotEmpty) {
+        _cachedName =
+            nameFromEmail[0].toUpperCase() + nameFromEmail.substring(1);
+      }
+    }
+  }
+
+  void onToggleDarkMode(BuildContext context) {
+    setState(() {
+      _light = !_light;
+    });
+
+    context.read<ThemeCubit>().toggleTheme(_light);
+  }
+
+  Widget _buildStaggeredItem({required int index, required Widget child}) {
+    return StaggeredEntrance(
+      index: index,
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeChange = Provider.of<DarkThemeProvider>(context);
     final appVersion = getIt.get<NotesterPackageInfo>().versionWithoutBuild;
+    final theme = Theme.of(context);
+    final cardColor = theme.colorScheme.surface;
+    final shadowColor = theme.colorScheme.shadow;
+    final outlineColor = theme.colorScheme.outline;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        elevation: 4,
-        shadowColor: Theme.of(context).colorScheme.shadow,
-        backgroundColor: Theme.of(context).primaryColor,
-        title: const Text("Settings"),
+        title: Text(
+          'Settings',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        backgroundColor: theme.primaryColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: BlocConsumer<AuthBloc, AuthState>(
+      body: BlocConsumer<AuthCubit, AuthState>(
         listener: (context, state) {
           if (state is AuthStateLoggedOut) {
-            Utilities.removeStackActivity(context, const LoginScreen());
+            if (context.mounted) {
+              context.go(AppRoutes.login);
+            }
           }
         },
         builder: (context, state) {
-          return SizedBox(
-            height: Utilities.screenHeight(context),
-            width: Utilities.screenWidth(context),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20.0),
-                      child: Column(
-                        children: [
-                          StreamBuilder(
-                            stream:
-                                _notesService.userData(ownerUserId: userId!),
-                            builder: (context, snapshot) {
-                              switch (snapshot.connectionState) {
-                                case ConnectionState.waiting:
-                                case ConnectionState.active:
-                                  if (snapshot.hasData) {
-                                    final userData =
-                                        snapshot.data as Iterable<UserModel>;
-                                    return userData.isEmpty
-                                        ? const SizedBox()
-                                        : SettingsUserHeader(
-                                            userName: "${userData.first.name}",
-                                            profilePic:
-                                                userData.first.profileImage ??
-                                                    "",
-                                            onImageTap: () {
-                                              Utilities.openNamedActivity(
-                                                  context, Routes.enlargeImage,
-                                                  arguments: ImageArgs(
-                                                      imageUrl: userData.first
-                                                              .profileImage ??
-                                                          ""));
-                                            },
-                                            onPressed: () {
-                                              Utilities.openNamedActivity(
-                                                  context, Routes.profile,
-                                                  arguments: userData.first);
-                                            },
-                                            onSettingsTap: () {
-                                              Utilities.openNamedActivity(
-                                                  context, Routes.settings);
-                                            },
-                                          );
-                                  } else {
-                                    return const SizedBox(
-                                      height: 70,
-                                      width: 70,
-                                    );
-                                  }
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // User Profile Card Header
+                  _buildStaggeredItem(
+                    index: 0,
+                    child: _buildUserHeader(context),
+                  ),
 
-                                default:
-                                  return const Center(
-                                    child: SimpleCircularLoader(),
-                                  );
-                              }
+                  SizedBox(height: 20.h),
+
+                  // Section 1: Preferences
+                  _buildSectionHeader('Preferences'),
+                  SizedBox(height: 8.h),
+                  _buildStaggeredItem(
+                    index: 1,
+                    child: _buildGroupedCard(
+                      children: [
+                        _buildSettingsTile(
+                          icon: context.read<ThemeCubit>().state.isDarkTheme
+                              ? Icons.dark_mode_outlined
+                              : Icons.light_mode_outlined,
+                          title: 'Dark Mode',
+                          trailing: Switch(
+                            value: context.read<ThemeCubit>().state.isDarkTheme,
+                            onChanged: (value) {
+                              context.read<ThemeCubit>().toggleTheme(value);
                             },
+                            activeThumbColor: theme.colorScheme.onPrimary,
+                            activeTrackColor: theme.colorScheme.primary,
+                            trackOutlineColor: WidgetStateProperty.all(
+                              theme.colorScheme.outline,
+                            ),
+                            trackOutlineWidth: WidgetStateProperty.all(1.5),
                           ),
-                          const SizedBox(height: 20),
+                          onTap: () => onToggleDarkMode(context),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  SizedBox(height: 20.h),
+
+                  // Section 2: Help & Information
+                  _buildSectionHeader('Support & Legal'),
+                  SizedBox(height: 8.h),
+                  _buildStaggeredItem(
+                    index: 2,
+                    child: _buildGroupedCard(
+                      children: [
+                        _buildSettingsTile(
+                          icon: Icons.info_outline_rounded,
+                          title: 'About Notester',
+                          onTap: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => const AboutTextDialog(),
+                            );
+                          },
+                        ),
+                        _buildDivider(),
+                        _buildSettingsTile(
+                          icon: Icons.help_outline_rounded,
+                          title: 'Help & Support',
+                          onTap: () => context.push(AppRoutes.help),
+                        ),
+                        _buildDivider(),
+                        _buildSettingsTile(
+                          icon: Icons.privacy_tip_outlined,
+                          title: 'Privacy Policy',
+                          onTap: () => openPrivacyPolicy(url: privacyPolicyUrl),
+                        ),
+                        _buildDivider(),
+                        _buildSettingsTile(
+                          icon: Icons.description_outlined,
+                          title: 'Terms & Conditions',
+                          onTap: () => openPrivacyPolicy(url: termsUrl),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  SizedBox(height: 20.h),
+
+                  // Section 3: Account Actions
+                  _buildSectionHeader('Account'),
+                  SizedBox(height: 8.h),
+                  _buildStaggeredItem(
+                    index: 3,
+                    child: _buildGroupedCard(
+                      children: [
+                        _buildSettingsTile(
+                          icon: Icons.logout_rounded,
+                          title: 'Logout',
+                          isDestructive: true,
+                          onTap: () async {
+                            final shouldLogOut =
+                                await showLogoutDialog(context);
+                            if (shouldLogOut) {
+                              final sharedPreferences =
+                                  await SharedPreferences.getInstance();
+                              sharedPreferences.setBool(
+                                  "notificationSent", false);
+                              FirebaseMessaging.instance
+                                  .unsubscribeFromTopic("Reminders");
+                              if (!context.mounted) return;
+                              BlocProvider.of<AuthCubit>(context).logout();
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  SizedBox(height: 28.h),
+
+                  // App Version Footer Card
+                  _buildStaggeredItem(
+                    index: 4,
+                    child: Container(
+                      padding: EdgeInsets.all(16.r),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20.r),
+                        border: Border.all(
+                          color: outlineColor.withValues(alpha: 0.15),
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: shadowColor,
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
                           Container(
+                            padding: EdgeInsets.all(8.r),
                             decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                themeChange.darkTheme
-                                    ? Icons.dark_mode
-                                    : Icons.light_mode,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () => onToggleDarkMode(context),
-                              title: Text(
-                                "Dark Mode",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                              trailing: Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Switch(
-                                    value: themeChange.darkTheme,
-                                    onChanged: (value) {
-                                      themeChange.darkTheme = value;
-                                    },
-                                    activeThumbColor:
-                                        Theme.of(context).colorScheme.surface,
-                                  )),
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(14.r),
+                            ),
+                            child: const LogoWidget(
+                              path: "assets/notesterIcon.png",
+                              width: 38,
+                              boxFit: BoxFit.cover,
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.info_outline,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (_) {
-                                    return const AboutTextDialog();
-                                  },
-                                );
-                              },
-                              title: Text(
-                                "About",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
+                          SizedBox(width: 14.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  appName.toUpperCase(),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1.0,
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                                SizedBox(height: 2.h),
+                                Text(
+                                  "Version $appVersion",
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.help_outline,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () {
-                                Utilities.openNamedActivity(
-                                    context, Routes.help);
-                              },
-                              title: Text(
-                                "Help & Support",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.privacy_tip_outlined,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () {
-                                openPrivacyPolicy(url: privacyPolicyUrl);
-                              },
-                              title: Text(
-                                "Privacy Policy",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.file_copy_outlined,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () {
-                                openPrivacyPolicy(url: termsUrl);
-                              },
-                              title: Text(
-                                "Terms and Condition",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(
-                                color: Theme.of(context).primaryColor,
-                                borderRadius: BorderRadius.circular(15)),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.logout,
-                                color: Theme.of(context).iconTheme.color,
-                              ),
-                              onTap: () async {
-                                final shouldLogOut =
-                                    await showLogoutDialog(context);
-                                log(shouldLogOut.toString());
-                                if (shouldLogOut) {
-                                  final sharedPreferences =
-                                      await SharedPreferences.getInstance();
-                                  sharedPreferences.setBool(
-                                      "notificationSent", false);
-                                  FirebaseMessaging.instance
-                                      .unsubscribeFromTopic("Reminders");
-                                  if (!context.mounted) return;
-                                  BlocProvider.of<AuthBloc>(context)
-                                      .add(const AuthEventLogout());
-                                }
-                              },
-                              title: Text(
-                                "Logout",
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            ),
-                          )
                         ],
                       ),
                     ),
                   ),
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                      color: Theme.of(context).primaryColor,
-                      borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(15),
-                          topRight: Radius.circular(15))),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8.0),
-                    child: ListTile(
-                      leading: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10.0),
-                        child: LogoWidget(
-                          path: "assets/notesterIcon.png",
-                          width: 50,
-                          boxFit: BoxFit.cover,
-                        ),
-                      ),
-                      title: Text(
-                        appName.toUpperCase(),
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyLarge
-                            ?.copyWith(color: Theme.of(context).hintColor),
-                      ),
-                      subtitle: Text(
-                        "Version $appVersion",
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: Theme.of(context).hintColor),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+
+                  SizedBox(height: 24.h),
+                ],
+              ),
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildUserHeader(BuildContext context) {
+    return StreamBuilder<Iterable<UserModel>>(
+      stream: _userStream,
+      builder: (context, snapshot) {
+        UserModel? userDoc;
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          userDoc = snapshot.data!.first;
+          if (userDoc.name != null && userDoc.name!.isNotEmpty) {
+            _cachedName = userDoc.name;
+          }
+          if (userDoc.profileImage != null) {
+            _cachedProfilePic = userDoc.profileImage;
+          }
+        }
+
+        final displayName = _cachedName ?? 'User';
+        final profilePic = _cachedProfilePic ?? '';
+
+        return SettingsUserHeader(
+          userName: displayName,
+          profilePic: profilePic,
+          onImageTap: () {
+            if (profilePic.isNotEmpty) {
+              context.push(
+                AppRoutes.enlargeImage,
+                extra: ImageArgs(imageUrl: profilePic),
+              );
+            } else {
+              context.push(AppRoutes.profile, extra: userDoc);
+            }
+          },
+          onPressed: () {
+            context.push(AppRoutes.profile, extra: userDoc);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(left: 4.w),
+      child: Text(
+        title,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupedCard({required List<Widget> children}) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(
+          color: theme.colorScheme.outline.withValues(alpha: 0.15),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow,
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20.r),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: children,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsTile({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Widget? trailing,
+    bool isDestructive = false,
+  }) {
+    final theme = Theme.of(context);
+    final iconBgColor = isDestructive
+        ? theme.colorScheme.error.withValues(alpha: 0.1)
+        : theme.colorScheme.primary.withValues(alpha: 0.1);
+    final iconColor =
+        isDestructive ? theme.colorScheme.error : theme.colorScheme.primary;
+    final textColor =
+        isDestructive ? theme.colorScheme.error : theme.colorScheme.onSurface;
+
+    return ListTile(
+      onTap: onTap,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20.r),
+      ),
+      leading: Container(
+        padding: EdgeInsets.all(8.r),
+        decoration: BoxDecoration(
+          color: iconBgColor,
+          borderRadius: BorderRadius.circular(10.r),
+        ),
+        child: Icon(
+          icon,
+          size: 20.r,
+          color: iconColor,
+        ),
+      ),
+      title: Text(
+        title,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+      ),
+      trailing: trailing ??
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20.r,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+          ),
+    );
+  }
+
+  Widget _buildDivider() {
+    final theme = Theme.of(context);
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: 52.w,
+      color: theme.colorScheme.outline.withValues(alpha: 0.1),
     );
   }
 
